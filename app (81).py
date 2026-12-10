@@ -1,0 +1,353 @@
+import streamlit as st
+import requests
+import pandas as pd
+import plotly.express as px
+from datetime import date
+from google import genai
+
+st.set_page_config(
+    page_title="Hospital Pharmacy Daily Handover & Ledger",
+    page_icon="🏥",
+    layout="wide",
+    initial_sidebar_state="collapsed"
+)
+
+st.markdown("""
+<style>
+    .top-banner {
+        background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+        padding: 1.1rem 1.4rem;
+        border-radius: 12px;
+        color: white;
+        margin-bottom: 1rem;
+    }
+    div[role="radiogroup"] {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .stButton>button {
+        border-radius: 8px;
+        font-weight: 600;
+    }
+</style>
+""", unsafe_allow_html=True)
+
+APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
+GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
+STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hema Chandra", "Staff 2"])
+
+def call_backend(payload: dict):
+    if not APPS_SCRIPT_URL:
+        return {"status": "error", "message": "APPS_SCRIPT_URL సెట్ చేయబడలేదు (Streamlit Secrets చెక్ చేయండి)."}
+    try:
+        resp = requests.post(APPS_SCRIPT_URL, json=payload, timeout=20)
+        return resp.json()
+    except Exception as e:
+        return {"status": "error", "message": f"కనెక్షన్ ఎర్రర్: {str(e)}"}
+
+def ask_gemini_ai(prompt_text: str):
+    if not GEMINI_KEYS:
+        return "⚠️ Gemini API Keys సెట్ చేయబడలేదు."
+    last_err = ""
+    for key in GEMINI_KEYS:
+        try:
+            client = genai.Client(api_key=key)
+            res = client.models.generate_content(
+                model="gemini-2.5-flash",
+                contents=prompt_text
+            )
+            return res.text
+        except Exception as e:
+            last_err = str(e)
+            continue
+    return f"⚠️ AI రిపోర్ట్ విఫలమైంది: {last_err}"
+
+st.markdown("""
+<div class="top-banner">
+    <h2 style="margin:0;">🏥 హాస్పిటల్ ఫార్మసీ డైలీ అకౌంట్స్ & డిస్ట్రిబ్యూటర్ లెడ్జర్</h2>
+    <p style="margin:4px 0 0 0; opacity:0.92;">Collections (Cash & PhonePe) | ఖర్చులు | Distributor Stock & Balance | Owner Handover</p>
+</div>
+""", unsafe_allow_html=True)
+
+daily_res = call_backend({"action": "get_daily"})
+dist_res = call_backend({"action": "get_dist_txns"})
+
+df_daily = pd.DataFrame(daily_res.get("entries", [])) if daily_res.get("status") == "success" else pd.DataFrame()
+df_dist = pd.DataFrame(dist_res.get("txns", [])) if dist_res.get("status") == "success" else pd.DataFrame()
+
+page = st.radio(
+    "విభాగాన్ని ఎంచుకోండి:",
+    [
+        "📝 1. డైలీ లెక్కలు & Owner Handover",
+        "🚚 2. Distributor స్టాక్ & బ్యాలెన్స్ ఖాతా",
+        "📊 3. నెలవారీ రిపోర్ట్స్ & AI ఆడిట్"
+    ],
+    horizontal=True
+)
+
+st.divider()
+
+if page == "📝 1. డైలీ లెక్కలు & Owner Handover":
+    st.subheader("📝 రోజువారీ వసూళ్లు, ఖర్చులు & కౌంటర్ క్యాష్")
+    
+    suggested_opening = 0.0
+    if not df_daily.empty:
+        df_sorted = df_daily.sort_values(by="date", ascending=False)
+        suggested_opening = float(df_sorted.iloc[0]["actual_closing_cash"])
+
+    c_top1, c_top2 = st.columns(2)
+    with c_top1:
+        entry_date = st.date_input("తేదీ (Date)", value=date.today())
+    with c_top2:
+        staff_name = st.selectbox("ఎవరు ఎంట్రీ చేస్తున్నారు? (Staff Name)", STAFF_NAMES)
+
+    auto_dist_cash = 0.0
+    auto_dist_phonepe = 0.0
+    if not df_dist.empty:
+        today_dist = df_dist[df_dist["date"] == str(entry_date)]
+        if not today_dist.empty:
+            auto_dist_cash = float(today_dist["paid_cash"].sum())
+            auto_dist_phonepe = float(today_dist["paid_phonepe"].sum())
+
+    col1, col2 = st.columns(2, gap="large")
+    
+    with col1:
+        st.markdown("#### 💵 1. కౌంటర్ & Collections (OP / IP / Dr Fees / Medicines)")
+        opening_cash = st.number_input("Opening Counter Cash (ఉదయం కౌంటర్ క్యాష్ ₹)", min_value=0.0, value=suggested_opening, step=100.0)
+        coll_cash = st.number_input("Collections — Cash (మొత్తం క్యాష్ వసూళ్లు ₹)", min_value=0.0, value=0.0, step=50.0)
+        coll_phonepe = st.number_input("Collections — PhonePe (మొత్తం PhonePe వసూళ్లు ₹)", min_value=0.0, value=0.0, step=50.0)
+        coll_note = st.text_input("Collections వివరాలు (ఐచ్ఛికం - ఉదా: OP: 4000, IP: 6000, Dr Fee: 2000)")
+
+    with col2:
+        st.markdown("#### 💸 2. ఖర్చులు & డిస్ట్రిబ్యూటర్ పేమెంట్స్")
+        exp_cash = st.number_input("Expenditure — Cash (క్యాష్ ఖర్చులు ₹)", min_value=0.0, value=0.0, step=20.0)
+        exp_phonepe = st.number_input("Expenditure — PhonePe (ఆన్‌లైన్ ఖర్చులు ₹)", min_value=0.0, value=0.0, step=20.0)
+        exp_note = st.text_input("ఖర్చుల వివరాలు (ఉదా: టీ/టిఫిన్, కవర్లు, కరెంట్ బిల్లు)")
+        
+        st.markdown("---")
+        st.caption("ఈ రోజు డిస్ట్రిబ్యూటర్లకు చెల్లించిన మొత్తం (Tab 2 లో ఎంటర్ చేస్తే ఆటోమేటిక్‌గా వస్తుంది):")
+        d_c1, d_c2 = st.columns(2)
+        with d_c1:
+            dist_cash_today = st.number_input("Distributor Paid — Cash (₹)", min_value=0.0, value=auto_dist_cash, step=100.0)
+        with d_c2:
+            dist_phonepe_today = st.number_input("Distributor Paid — PhonePe (₹)", min_value=0.0, value=auto_dist_phonepe, step=100.0)
+
+    expected_closing = opening_cash + coll_cash - (exp_cash + dist_cash_today)
+    total_collection = coll_cash + coll_phonepe
+
+    st.markdown("---")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("మొత్తం Collections (Cash + PhonePe)", f"₹{total_collection:,.0f}")
+    m2.metric("కౌంటర్‌లో ఉండాల్సిన క్యాష్ (Expected Cash)", f"₹{expected_closing:,.0f}")
+    m3.metric("మొత్తం ఖర్చులు + డిస్ట్రిబ్యూటర్ (Cash)", f"₹{(exp_cash + dist_cash_today):,.0f}")
+
+    diff_check = st.checkbox("కౌంటర్‌లో లెక్కించిన అసలు క్యాష్ (Actual Cash) వేరుగా ఉందా?")
+    if diff_check:
+        actual_closing = st.number_input("Actual Closing Counter Cash (చేతిలో ఉన్న అసలు క్యాష్ ₹)", min_value=0.0, value=float(max(0.0, expected_closing)), step=10.0)
+        diff = actual_closing - expected_closing
+        if diff < 0:
+            st.error(f"⚠️ క్యాష్ తక్కువగా ఉంది (Shortage): ₹{diff:,.2f}")
+        elif diff > 0:
+            st.warning(f"ℹ️ క్యాష్ ఎక్కువగా ఉంది (Excess): +₹{diff:,.2f}")
+    else:
+        actual_closing = expected_closing
+
+    if st.button("💾 డైలీ లెక్కలు సేవ్ చేయండి (Save Daily Accounts)", type="primary", use_container_width=True):
+        with st.spinner("Google Sheets లో సేవ్ అవుతోంది..."):
+            res = call_backend({
+                "action": "save_daily",
+                "date": str(entry_date),
+                "staff_name": staff_name,
+                "opening_cash": opening_cash,
+                "coll_cash": coll_cash,
+                "coll_phonepe": coll_phonepe,
+                "coll_note": coll_note,
+                "exp_cash": exp_cash,
+                "exp_phonepe": exp_phonepe,
+                "exp_note": exp_note,
+                "dist_cash_today": dist_cash_today,
+                "dist_phonepe_today": dist_phonepe_today,
+                "actual_closing": actual_closing
+            })
+            if res.get("status") == "success":
+                st.success(res.get("message"))
+                st.balloons()
+            else:
+                st.error(res.get("message"))
+
+    st.markdown("### 📲 ఓనర్‌కు పంపడానికి WhatsApp సారాంశం (Copy & Send)")
+    whatsapp_text = f"""🏥 *PHARMACY DAILY ACCOUNTS ({entry_date})*
+👤 Staff: {staff_name}
+----------------------------------
+💰 *Opening Cash:* ₹{opening_cash:,.0f}
+
+📥 *COLLECTIONS (OP/IP/Dr/Med):*
+• Cash: ₹{coll_cash:,.0f}
+• PhonePe: ₹{coll_phonepe:,.0f}
+• *Total Collection:* ₹{total_collection:,.0f}
+{f"• Note: {coll_note}" if coll_note else ""}
+
+💸 *EXPENDITURE:*
+• Cash Exp: ₹{exp_cash:,.0f}
+• PhonePe Exp: ₹{exp_phonepe:,.0f}
+{f"• Note: {exp_note}" if exp_note else ""}
+
+🚚 *DISTRIBUTOR PAYMENTS:*
+• Paid by Cash: ₹{dist_cash_today:,.0f}
+• Paid by PhonePe: ₹{dist_phonepe_today:,.0f}
+----------------------------------
+🧮 *Expected Counter Cash:* ₹{expected_closing:,.0f}
+✅ *Actual Cash in Hand:* ₹{actual_closing:,.0f}
+{f"⚠️ *Cash Difference:* ₹{actual_closing - expected_closing:,.0f}" if actual_closing != expected_closing else "✨ *Cash Tally: 100% Matched*"}
+"""
+    st.code(whatsapp_text, language="text")
+
+elif page == "🚚 2. Distributor స్టాక్ & బ్యాలెన్స్ ఖాతా":
+    st.subheader("🚚 డిస్ట్రిబ్యూటర్ స్టాక్ బిల్లులు & పేమెంట్స్ లెడ్జర్")
+    st.caption("ఏ డిస్ట్రిబ్యూటర్ నుండి ఎంత స్టాక్ వచ్చింది, ఎంత కట్టాము (Cash / PhonePe), ఇంకా ఎంత బ్యాలెన్స్ బాకీ ఉందో ఇక్కడ స్పష్టంగా ఉంటుంది.")
+
+    existing_dists = sorted(df_dist["distributor_name"].dropna().unique().tolist()) if not df_dist.empty else []
+
+    with st.expander("➕ కొత్త స్టాక్ బిల్లు / డిస్ట్రిబ్యూటర్ పేమెంట్ ఎంట్రీ చేయండి", expanded=True):
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            d_date = st.date_input("తేదీ (Date)", value=date.today(), key="d_date")
+            d_staff = st.selectbox("ఎంట్రీ చేసిన వారు", STAFF_NAMES, key="d_staff")
+            dist_choice = st.selectbox("డిస్ట్రిబ్యూటర్ ఎంచుకోండి (లేదా కొత్త పేరు టైప్ చేయండి)", ["+ కొత్త డిస్ట్రిబ్యూటర్"] + existing_dists)
+            if dist_choice == "+ కొత్త డిస్ట్రిబ్యూటర్":
+                dist_name = st.text_input("కొత్త డిస్ట్రిబ్యూటర్ పేరు*", placeholder="ఉదా: SRI BALAJI PHARMA").upper()
+            else:
+                dist_name = dist_choice
+        with c2:
+            bill_no = st.text_input("ఇన్‌వాయిస్ / బిల్ నంబర్", placeholder="INV-1045")
+            txn_type = st.selectbox("లావాదేవీ రకం (Transaction Type)", [
+                "Stock + Payment (కొత్త స్టాక్ & పేమెంట్)",
+                "Only Stock Bill (కొత్త స్టాక్ మాత్రమే - అప్పు)",
+                "Only Old Balance Payment (పాత బాకీ చెల్లింపు)"
+            ])
+            stock_amt = st.number_input("స్టాక్ బిల్లు మొత్తం (Stock Bill Amount ₹)", min_value=0.0, value=0.0, step=100.0)
+        with c3:
+            paid_cash = st.number_input("కట్టిన మొత్తం — Cash (₹)", min_value=0.0, value=0.0, step=100.0)
+            paid_phonepe = st.number_input("కట్టిన మొత్తం — PhonePe/UPI (₹)", min_value=0.0, value=0.0, step=100.0)
+            d_notes = st.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: పాత బిల్లు క్లియర్")
+
+        if st.button("💾 డిస్ట్రిబ్యూటర్ ఎంట్రీ సేవ్ చేయండి", type="primary"):
+            if not dist_name:
+                st.warning("దయచేసి డిస్ట్రిబ్యూటర్ పేరు ఎంటర్ చేయండి!")
+            else:
+                with st.spinner("సేవ్ అవుతోంది..."):
+                    res = call_backend({
+                        "action": "add_dist_txn",
+                        "date": str(d_date),
+                        "staff_name": d_staff,
+                        "distributor_name": dist_name,
+                        "bill_no": bill_no,
+                        "txn_type": txn_type,
+                        "stock_amount": stock_amt,
+                        "paid_cash": paid_cash,
+                        "paid_phonepe": paid_phonepe,
+                        "notes": d_notes
+                    })
+                    if res.get("status") == "success":
+                        st.success(res.get("message"))
+                        st.rerun()
+                    else:
+                        st.error(res.get("message"))
+
+    st.divider()
+    st.subheader("📋 డిస్ట్రిబ్యూటర్ల వారీగా బ్యాలెన్స్ సారాంశం (Stock vs Paid vs Balance)")
+
+    if df_dist.empty:
+        st.info("ఇంకా డిస్ట్రిబ్యూటర్ వివరాలు నమోదు కాలేదు. పైన ఫారమ్ ద్వారా మొదటి బిల్లు ఎంటర్ చేయండి.")
+    else:
+        summary_df = df_dist.groupby("distributor_name", as_index=False).agg(
+            Total_Stock_Amount=("stock_amount", "sum"),
+            Paid_Cash=("paid_cash", "sum"),
+            Paid_PhonePe=("paid_phonepe", "sum"),
+            Total_Paid=("total_paid", "sum")
+        )
+        summary_df["Pending_Balance"] = summary_df["Total_Stock_Amount"] - summary_df["Total_Paid"]
+        
+        tot_stock = summary_df["Total_Stock_Amount"].sum()
+        tot_paid = summary_df["Total_Paid"].sum()
+        tot_bal = summary_df["Pending_Balance"].sum()
+
+        k1, k2, k3 = st.columns(3)
+        k1.metric("మొత్తం కొన్న స్టాక్ (Total Stock)", f"₹{tot_stock:,.0f}")
+        k2.metric("మొత్తం కట్టినది (Total Paid)", f"₹{tot_paid:,.0f}")
+        k3.metric("ఇంకా కట్టాల్సిన బ్యాలెన్స్ (Total Balance)", f"₹{tot_bal:,.0f}")
+
+        display_summary = summary_df.rename(columns={
+            "distributor_name": "డిస్ట్రిబ్యూటర్ పేరు",
+            "Total_Stock_Amount": "మొత్తం స్టాక్ (₹)",
+            "Paid_Cash": "కట్టిన Cash (₹)",
+            "Paid_PhonePe": "కట్టిన PhonePe (₹)",
+            "Total_Paid": "మొత్తం కట్టినది (₹)",
+            "Pending_Balance": "మిగిలిన బ్యాలెన్స్ (₹)"
+        })
+        st.dataframe(display_summary, use_container_width=True)
+
+        with st.expander("📜 అన్ని డిస్ట్రిబ్యూటర్ బిల్లులు & పేమెంట్స్ హిస్టరీ చూడండి"):
+            st.dataframe(df_dist.sort_values(by="date", ascending=False), use_container_width=True)
+
+elif page == "📊 3. నెలవారీ రిపోర్ట్స్ & AI ఆడిట్":
+    st.subheader("📊 నెలవారీ రిపోర్ట్స్ & Gemini AI ఆడిట్")
+    
+    if df_daily.empty:
+        st.info("రిపోర్ట్స్ చూడటానికి ముందుగా 'డైలీ లెక్కలు' ట్యాబ్‌లో ఎంట్రీ చేయండి.")
+    else:
+        df_daily["date_dt"] = pd.to_datetime(df_daily["date"])
+        df_daily["Month"] = df_daily["date_dt"].dt.strftime("%Y-%m")
+        months = sorted(df_daily["Month"].unique(), reverse=True)
+        
+        sel_month = st.selectbox("నెల ఎంచుకోండి (Select Month):", months)
+        df_m = df_daily[df_daily["Month"] == sel_month].sort_values("date")
+
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("మొత్తం Collections", f"₹{df_m['total_collection'].sum():,.0f}")
+        c2.metric("Cash vs PhonePe", f"₹{df_m['coll_cash'].sum():,.0f} / ₹{df_m['coll_phonepe'].sum():,.0f}")
+        c3.metric("మొత్తం ఖర్చులు", f"₹{(df_m['exp_cash'].sum() + df_m['exp_phonepe'].sum()):,.0f}")
+        c4.metric("డిస్ట్రిబ్యూటర్ పేమెంట్స్", f"₹{(df_m['dist_cash_today'].sum() + df_m['dist_phonepe_today'].sum()):,.0f}")
+
+        fig = px.bar(
+            df_m,
+            x="date",
+            y=["coll_cash", "coll_phonepe"],
+            title=f"{sel_month} — రోజువారీ Cash vs PhonePe Collections",
+            labels={"value": "మొత్తం (₹)", "date": "తేదీ", "variable": "రకం"}
+        )
+        st.plotly_chart(fig, use_container_width=True)
+
+        st.dataframe(df_m.drop(columns=["date_dt", "Month"]), use_container_width=True)
+
+        st.divider()
+        st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్ (ఓనర్ రిపోర్ట్)")
+        if st.button("✨ AI ఆడిట్ రిపోర్ట్ తయారు చేయండి", type="primary"):
+            with st.spinner("Gemini AI లెక్కలను పరిశీలిస్తోంది..."):
+                daily_records = df_m.drop(columns=["date_dt", "Month"]).to_dict(orient="records")
+                dist_summary = []
+                if not df_dist.empty:
+                    s_df = df_dist.groupby("distributor_name", as_index=False).agg(
+                        Stock=("stock_amount", "sum"),
+                        Paid=("total_paid", "sum")
+                    )
+                    s_df["Balance"] = s_df["Stock"] - s_df["Paid"]
+                    dist_summary = s_df.to_dict(orient="records")
+
+                prompt = f"""
+                నీవు ఒక హాస్పిటల్ ఫార్మసీ అకౌంటెంట్ ఆడిటర్‌వి. క్రింది డేటా ఆధారంగా ఫార్మసీ ఓనర్‌కు సులభమైన **తెలుగులో** స్పష్టమైన ఆడిట్ రిపోర్ట్ ఇవ్వండి:
+
+                1. {sel_month} నెల రోజువారీ అకౌంట్స్:
+                {daily_records}
+
+                2. డిస్ట్రిబ్యూటర్ల స్టాక్ & బ్యాలెన్స్ వివరాలు:
+                {dist_summary}
+
+                రిపోర్ట్‌లో తప్పనిసరిగా ఉండాల్సిన అంశాలు:
+                - **మొత్తం Collections సారాంశం:** Cash ద్వారా ఎంత, PhonePe ద్వారా ఎంత వచ్చింది?
+                - **కౌంటర్ క్యాష్ ఆడిట్:** ఏ రోజుల్లోనైనా Expected Cash మరియు Actual Cash మధ్య తేడా వచ్చిందా? (తేడా లేకపోతే 100% ట్యాలీ అయిందని చెప్పండి).
+                - **ఖర్చులు & డిస్ట్రిబ్యూటర్ పేమెంట్స్:** ఏ డిస్ట్రిబ్యూటర్‌కు ఎంత స్టాక్ వచ్చింది, ఎంత కట్టారు, ఇంకా ఎంత బ్యాలెన్స్ కట్టాల్సి ఉంది?
+                - **ఓనర్‌కు 3 ముఖ్య సూచనలు:** క్యాష్ ఫ్లో మరియు స్టాక్ పేమెంట్స్ మెరుగుపరుచుకోవడానికి సలహాలు.
+                """
+                ai_report = ask_gemini_ai(prompt)
+                st.markdown(ai_report)
