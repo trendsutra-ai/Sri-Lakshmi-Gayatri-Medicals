@@ -8,7 +8,7 @@ from datetime import date
 from google import genai
 
 st.set_page_config(
-    page_title="Sri Lakshmi Gayatri Medicals — Daily Handover & Ledger",
+    page_title="Sri Lakshmi Gayatri Medicals",
     page_icon="🏥",
     layout="wide",
     initial_sidebar_state="collapsed"
@@ -33,12 +33,11 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:46px;height:46px;object-fit:contain;border-radius:10px;background:#ffffff;padding:3px;" />'
+    f'style="width:42px;height:42px;object-fit:contain;border-radius:8px;background:#ffffff;padding:2px;" />'
     if logo_src
-    else '<div style="width:46px;height:46px;border-radius:10px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;">🏥</div>'
+    else '<span style="font-size:28px;">🏥</span>'
 )
 
-# Top bar: Light / Dark option at the top
 top_l, top_r = st.columns([8, 2])
 with top_r:
     selected_theme = st.radio(
@@ -52,86 +51,77 @@ with top_r:
 
 is_dark = st.session_state.theme_mode == "Dark"
 
-bg_color = "#0f172a" if is_dark else "#f8fafc"
-text_color = "#f1f5f9" if is_dark else "#0f172a"
-sub_color = "#cbd5e1" if is_dark else "#e2e8f0"
-card_bg = "#1e293b" if is_dark else "#ffffff"
-banner_bg = "linear-gradient(135deg, #115e59 0%, #042f2e 100%)" if is_dark else "linear-gradient(135deg, #0d9488 0%, #115e59 100%)"
-border_color = "#5eead4" if is_dark else "#99f6e4"
+bg = "#0f172a" if is_dark else "#f8fafc"
+fg = "#f8fafc" if is_dark else "#0f172a"
+card = "#1e293b" if is_dark else "#ffffff"
+input_bg = "#1e293b" if is_dark else "#ffffff"
+border = "#334155" if is_dark else "#cbd5e1"
+banner_bg = "linear-gradient(135deg, #115e59 0%, #042f2e 100%)" if is_dark else "linear-gradient(135deg, #0d9488 0%, #0f766e 100%)"
 plotly_template = "plotly_dark" if is_dark else "plotly_white"
 
 st.markdown(f"""
 <style>
-    /* Hide Streamlit top toolbar (Share, Star, Pencil, GitHub, 3-dots) */
     [data-testid="stToolbar"],
     [data-testid="stDecoration"],
     [data-testid="stStatusWidget"],
     #MainMenu {{
         display: none !important;
-        visibility: hidden !important;
     }}
     header[data-testid="stHeader"] {{
         background: transparent !important;
         height: 0px !important;
     }}
     .block-container {{
-        padding-top: 1rem !important;
+        padding-top: 0.8rem !important;
     }}
 
-    .stApp {{
-        background-color: {bg_color};
-        color: {text_color};
+    .stApp, .stApp p, .stApp label, .stApp span, .stApp div, .stMarkdown {{
+        color: {fg};
     }}
+    .stApp {{
+        background-color: {bg};
+    }}
+
     .top-banner {{
         background: {banner_bg};
-        padding: 0.9rem 1.25rem;
-        border-radius: 14px;
-        border: 2px solid {border_color};
-        color: #ffffff;
+        padding: 1rem 1.2rem;
+        border-radius: 12px;
+        border: 2px solid #5eead4;
         margin-bottom: 1rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
         text-align: center;
-        gap: 6px;
     }}
-    .banner-row {{
+    .banner-main {{
         display: flex;
         align-items: center;
         justify-content: center;
         gap: 10px;
-        max-width: 100%;
     }}
-    .top-banner-title {{
+    .banner-main h1 {{
         margin: 0;
-        color: #ffffff;
-        font-size: clamp(1.05rem, 2.2vw, 1.65rem);
+        color: #ffffff !important;
+        font-size: 1.75rem;
         font-weight: 800;
-        line-height: 1.2;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }}
-    .top-banner-sub {{
-        margin: 0;
-        color: {sub_color};
-        font-size: 0.88rem;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }}
-    div[role="radiogroup"] {{
-        flex-wrap: wrap;
-        gap: 8px;
-    }}
-    .stButton>button {{
-        border-radius: 8px;
+    .banner-sub {{
+        margin: 4px 0 0 0;
+        color: #e2e8f0 !important;
+        font-size: 1rem;
         font-weight: 600;
     }}
+
+    div[data-baseweb="input"] > div,
+    div[data-baseweb="select"] > div,
+    div[data-baseweb="base-input"] {{
+        background-color: {input_bg} !important;
+        color: {fg} !important;
+        border-color: {border} !important;
+    }}
+    input, textarea {{
+        color: {fg} !important;
+    }}
     [data-testid="stMetric"] {{
-        background-color: {card_bg};
-        border: 1px solid rgba(148, 163, 184, 0.25);
+        background-color: {card};
+        border: 1px solid {border};
         padding: 10px 14px;
         border-radius: 10px;
     }}
@@ -184,11 +174,11 @@ def ask_gemini_ai(prompt_text: str):
 
 st.markdown(f"""
 <div class="top-banner">
-    <div class="banner-row">
+    <div class="banner-main">
         {logo_html}
-        <h1 class="top-banner-title">Sri Lakshmi Gayatri Medicals — డైలీ అకౌంట్స్ & డిస్ట్రిబ్యూటర్ లెడ్జర్</h1>
+        <h1>Sri Lakshmi Gayatri Medicals</h1>
     </div>
-    <p class="top-banner-sub">Collections (Cash & PhonePe) | ఖర్చులు | Distributor Stock & Balance | Owner Handover</p>
+    <p class="banner-sub">డైలీ అకౌంట్స్ &amp; డిస్ట్రిబ్యూటర్ లెడ్జర్</p>
 </div>
 """, unsafe_allow_html=True)
 
