@@ -32,15 +32,15 @@ def get_logo_base64():
 
 logo_src = get_logo_base64()
 logo_html = (
-    f'<img src="{logo_src}" alt="Sri Lakshmi Gayatri Medicals Logo" '
-    f'style="width:64px;height:64px;object-fit:contain;border-radius:12px;background:#ffffff;padding:4px;" />'
+    f'<img src="{logo_src}" alt="Logo" '
+    f'style="width:46px;height:46px;object-fit:contain;border-radius:10px;background:#ffffff;padding:3px;" />'
     if logo_src
-    else '<div style="width:64px;height:64px;border-radius:12px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;">🏥</div>'
+    else '<div style="width:46px;height:46px;border-radius:10px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;">🏥</div>'
 )
 
-# Dark / Light theme bar right at the top
-top_bar_left, top_bar_right = st.columns([6, 2])
-with top_bar_right:
+# Top bar: Light / Dark option at the top
+top_l, top_r = st.columns([8, 2])
+with top_r:
     selected_theme = st.radio(
         "Theme",
         ["☀️ Light", "🌙 Dark"],
@@ -54,7 +54,7 @@ is_dark = st.session_state.theme_mode == "Dark"
 
 bg_color = "#0f172a" if is_dark else "#f8fafc"
 text_color = "#f1f5f9" if is_dark else "#0f172a"
-muted_color = "#cbd5e1" if is_dark else "#e2e8f0"
+sub_color = "#cbd5e1" if is_dark else "#e2e8f0"
 card_bg = "#1e293b" if is_dark else "#ffffff"
 banner_bg = "linear-gradient(135deg, #115e59 0%, #042f2e 100%)" if is_dark else "linear-gradient(135deg, #0d9488 0%, #115e59 100%)"
 border_color = "#5eead4" if is_dark else "#99f6e4"
@@ -62,37 +62,64 @@ plotly_template = "plotly_dark" if is_dark else "plotly_white"
 
 st.markdown(f"""
 <style>
+    /* Hide Streamlit top toolbar (Share, Star, Pencil, GitHub, 3-dots) */
+    [data-testid="stToolbar"],
+    [data-testid="stDecoration"],
+    [data-testid="stStatusWidget"],
+    #MainMenu {{
+        display: none !important;
+        visibility: hidden !important;
+    }}
+    header[data-testid="stHeader"] {{
+        background: transparent !important;
+        height: 0px !important;
+    }}
+    .block-container {{
+        padding-top: 1rem !important;
+    }}
+
     .stApp {{
         background-color: {bg_color};
         color: {text_color};
     }}
     .top-banner {{
         background: {banner_bg};
-        padding: 1.25rem 1.5rem;
-        border-radius: 16px;
-        border: 2.5px solid {border_color};
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-        color: white;
-        margin-bottom: 1.1rem;
+        padding: 0.9rem 1.25rem;
+        border-radius: 14px;
+        border: 2px solid {border_color};
+        color: #ffffff;
+        margin-bottom: 1rem;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         text-align: center;
+        gap: 6px;
+    }}
+    .banner-row {{
+        display: flex;
+        align-items: center;
+        justify-content: center;
         gap: 10px;
+        max-width: 100%;
     }}
     .top-banner-title {{
         margin: 0;
         color: #ffffff;
-        font-size: 2rem;
+        font-size: clamp(1.05rem, 2.2vw, 1.65rem);
         font-weight: 800;
-        line-height: 1.25;
-        letter-spacing: 0.3px;
+        line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }}
     .top-banner-sub {{
-        margin: 4px 0 0 0;
-        color: {muted_color};
-        font-size: 1rem;
+        margin: 0;
+        color: {sub_color};
+        font-size: 0.88rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }}
     div[role="radiogroup"] {{
         flex-wrap: wrap;
@@ -104,8 +131,8 @@ st.markdown(f"""
     }}
     [data-testid="stMetric"] {{
         background-color: {card_bg};
-        border: 1px solid rgba(148, 163, 184, 0.3);
-        padding: 12px 14px;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        padding: 10px 14px;
         border-radius: 10px;
     }}
 </style>
@@ -157,11 +184,11 @@ def ask_gemini_ai(prompt_text: str):
 
 st.markdown(f"""
 <div class="top-banner">
-    {logo_html}
-    <div>
+    <div class="banner-row">
+        {logo_html}
         <h1 class="top-banner-title">Sri Lakshmi Gayatri Medicals — డైలీ అకౌంట్స్ & డిస్ట్రిబ్యూటర్ లెడ్జర్</h1>
-        <p class="top-banner-sub">Collections (Cash & PhonePe) | ఖర్చులు | Distributor Stock & Balance | Owner Handover</p>
     </div>
+    <p class="top-banner-sub">Collections (Cash & PhonePe) | ఖర్చులు | Distributor Stock & Balance | Owner Handover</p>
 </div>
 """, unsafe_allow_html=True)
 
