@@ -38,25 +38,23 @@ logo_html = (
     else '<span style="font-size:28px;">🏥</span>'
 )
 
-top_l, top_r = st.columns([8, 2])
+top_l, top_r = st.columns([7, 3])
 with top_r:
-    selected_theme = st.radio(
-        "Theme",
+    default_idx = 0 if st.session_state.theme_mode == "Light" else 1
+    chosen_theme = st.radio(
+        "Mode",
         ["☀️ Light", "🌙 Dark"],
-        index=0 if st.session_state.theme_mode == "Light" else 1,
+        index=default_idx,
         horizontal=True,
-        label_visibility="collapsed"
+        label_visibility="collapsed",
+        key="theme_radio_btn"
     )
-    st.session_state.theme_mode = "Dark" if "Dark" in selected_theme else "Light"
+    st.session_state.theme_mode = "Dark" if "Dark" in chosen_theme else "Light"
 
 is_dark = st.session_state.theme_mode == "Dark"
-
-bg = "#0f172a" if is_dark else "#f8fafc"
-fg = "#f8fafc" if is_dark else "#0f172a"
-card = "#1e293b" if is_dark else "#ffffff"
-input_bg = "#1e293b" if is_dark else "#ffffff"
-border = "#334155" if is_dark else "#cbd5e1"
-banner_bg = "linear-gradient(135deg, #115e59 0%, #042f2e 100%)" if is_dark else "linear-gradient(135deg, #0d9488 0%, #0f766e 100%)"
+page_bg = "#12161f" if is_dark else "#ffffff"
+page_text = "#f1f5f9" if is_dark else "#111827"
+banner_bg = "#0f766e" if is_dark else "#0d9488"
 plotly_template = "plotly_dark" if is_dark else "plotly_white"
 
 st.markdown(f"""
@@ -72,19 +70,15 @@ st.markdown(f"""
         height: 0px !important;
     }}
     .block-container {{
-        padding-top: 0.8rem !important;
-    }}
-
-    .stApp, .stApp p, .stApp label, .stApp span, .stApp div, .stMarkdown {{
-        color: {fg};
+        padding-top: 0.75rem !important;
     }}
     .stApp {{
-        background-color: {bg};
+        background-color: {page_bg};
+        color: {page_text};
     }}
-
     .top-banner {{
         background: {banner_bg};
-        padding: 1rem 1.2rem;
+        padding: 0.95rem 1.2rem;
         border-radius: 12px;
         border: 2px solid #5eead4;
         margin-bottom: 1rem;
@@ -98,32 +92,15 @@ st.markdown(f"""
     }}
     .banner-main h1 {{
         margin: 0;
-        color: #ffffff !important;
-        font-size: 1.75rem;
+        color: #ffffff;
+        font-size: 1.7rem;
         font-weight: 800;
     }}
     .banner-sub {{
         margin: 4px 0 0 0;
-        color: #e2e8f0 !important;
-        font-size: 1rem;
+        color: #f0fdfa;
+        font-size: 0.98rem;
         font-weight: 600;
-    }}
-
-    div[data-baseweb="input"] > div,
-    div[data-baseweb="select"] > div,
-    div[data-baseweb="base-input"] {{
-        background-color: {input_bg} !important;
-        color: {fg} !important;
-        border-color: {border} !important;
-    }}
-    input, textarea {{
-        color: {fg} !important;
-    }}
-    [data-testid="stMetric"] {{
-        background-color: {card};
-        border: 1px solid {border};
-        padding: 10px 14px;
-        border-radius: 10px;
     }}
 </style>
 """, unsafe_allow_html=True)
