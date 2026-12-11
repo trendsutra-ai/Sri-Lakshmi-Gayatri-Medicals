@@ -135,9 +135,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:74px;height:74px;object-fit:contain;background:transparent;padding:0;flex-shrink:0;" />'
+    f'style="width:94px;height:94px;border-radius:50%;object-fit:cover;background:transparent;padding:0;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:68px;height:68px;border-radius:12px;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:94px;height:94px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -555,8 +555,8 @@ elif selected_tab == "3. IP Sale":
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif not patient_name.strip() or not ip_num.strip():
             st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
-        elif ip_total_bill <= 0 and ip_total_paid <= 0:
-            st.warning("దయచేసి Bill Amount లేదా Paid Amount ఎంటర్ చేయండి!")
+        elif False:
+            pass
         else:
             with st.spinner("IP Sale సేవ్ అవుతోంది..."):
                 res = call_backend({
