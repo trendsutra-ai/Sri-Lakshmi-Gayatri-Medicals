@@ -18,7 +18,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CUSTOM CSS (Centered Large Heading, Clean UI, Hide Share/Star/Pencil Icons)
+# 2. CUSTOM CSS (Top-Aligned Larger Heading, Clean UI, Hide Share/Star/Pencil)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -33,18 +33,25 @@ st.markdown("""
         visibility: visible !important;
     }
 
-    /* Banner Styling - Heading మధ్యలో (Center) & పెద్దదిగా ఒకే లైన్‌లో */
+    /* పేజీ పైభాగంలోని ఖాళీ తగ్గించి హెడ్డింగ్ పైకి జరిపేలా */
+    .block-container {
+        padding-top: 1.1rem !important;
+        padding-bottom: 2rem !important;
+    }
+
+    /* Banner Styling - హెడ్డింగ్ పెద్దదిగా & పైకి జరిపి ఆకర్షణీయంగా */
     .top-banner {
         background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
-        padding: 1.25rem 1.5rem;
+        padding: 1.35rem 1.75rem;
         border-radius: 14px;
         color: white;
-        margin-bottom: 1.1rem;
+        margin-top: 0rem;
+        margin-bottom: 1rem;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 18px;
-        box-shadow: 0 4px 14px rgba(13, 148, 136, 0.25);
+        gap: 20px;
+        box-shadow: 0 5px 16px rgba(13, 148, 136, 0.28);
         text-align: center;
     }
     .banner-text-box {
@@ -57,19 +64,19 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.45rem, 3vw, 2.35rem);
+        font-size: clamp(1.75rem, 3.6vw, 2.85rem);
         font-weight: 800;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        line-height: 1.2;
-        letter-spacing: 0.4px;
+        line-height: 1.15;
+        letter-spacing: 0.5px;
     }
     .banner-subtitle {
         margin: 6px 0 0 0;
         color: #e0f2fe;
-        font-size: clamp(0.95rem, 1.4vw, 1.15rem);
-        font-weight: 500;
+        font-size: clamp(1.0rem, 1.55vw, 1.25rem);
+        font-weight: 600;
         letter-spacing: 0.4px;
     }
 
@@ -88,7 +95,7 @@ st.markdown("""
         font-weight: 600 !important;
     }
 
-    /* Placeholder (0.00 watermark) మరింత స్పష్టంగా కనిపించేలా */
+    /* Placeholder (0.00 watermark) స్పష్టంగా కనిపించేలా */
     input::placeholder {
         opacity: 0.45 !important;
         font-style: italic;
@@ -108,7 +115,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 3. LOGO & CENTERED HEADER BANNER
+# 3. LOGO & TOP-ALIGNED LARGE HEADER BANNER
 # -----------------------------------------------------------------------------
 def get_logo_base64():
     for fname in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
@@ -123,9 +130,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:64px;height:64px;object-fit:contain;border-radius:12px;background:#ffffff;padding:5px;flex-shrink:0;" />'
+    f'style="width:68px;height:68px;object-fit:contain;border-radius:12px;background:#ffffff;padding:5px;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:64px;height:64px;border-radius:12px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:68px;height:68px;border-radius:12px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -155,7 +162,6 @@ def call_backend(payload: dict):
         return {"status": "error", "message": f"కనెక్షన్ ఎర్రర్: {str(e)}"}
 
 def ask_gemini_ai(prompt_text: str):
-    # Secrets లో ఉన్న keys నుండి ఖాళీ strings తొలగించి clean చేయడం
     valid_keys = [str(k).strip() for k in GEMINI_KEYS if str(k).strip() and "YOUR_" not in str(k)]
     if not valid_keys:
         return "⚠️ Streamlit Secrets లో సరైన GEMINI_KEYS ఇవ్వబడలేదు. దయచేసి Google AI Studio నుండి పొందిన సరైన API Key ని Secrets లో చేర్చండి."
@@ -316,7 +322,6 @@ if selected_tab == "1. OP Sale":
     op_notes = st.text_input("వివరాలు / రిమార్క్స్ (Optional)", placeholder="ఉదా: మార్నింగ్ & ఈవెనింగ్ OP సేల్స్", key="op_notes")
     op_total = op_cash + op_phonepe
 
-    # ఎంచుకున్న తేదీకి ఇప్పటికే సేవ్ అయిన మొత్తం + తాజా ఎంట్రీ కలిపి చూపించడం
     sel_iso = to_iso_date(op_date)
     prev_op_today = float(df_op[df_op["date"].astype(str) == sel_iso]["total"].sum()) if not df_op.empty else 0.0
     updated_op_today = prev_op_today + op_total
@@ -420,12 +425,11 @@ elif selected_tab == "2. Dr Fees":
         )
 
 # =============================================================================
-# TAB 3: 3. IP Sale (PATIENT DROPDOWN + FULL PATIENT HISTORY + COMPULSORY DATE)
+# TAB 3: 3. IP Sale (PATIENT DROPDOWN + FULL IP HISTORY SHIFTED HERE)
 # =============================================================================
 elif selected_tab == "3. IP Sale":
-    st.subheader("🛏️ 3. IP Sale (ఇన్-పేషెంట్ బిల్లులు & పేమెంట్స్)")
+    st.subheader("🛏️ 3. IP Sale (ఇన్-పేషెంట్ బిల్లులు, హిస్టరీ & పేమెంట్స్)")
 
-    # పాత పేషెంట్ల డేటా నుండి డ్రాప్‌డౌన్ జాబితా తయారు చేయడం
     patient_records = {}
     if not df_ip.empty:
         for _, r in df_ip.iterrows():
@@ -443,10 +447,8 @@ elif selected_tab == "3. IP Sale":
 
     patient_options = ["➕ కొత్త పేషెంట్ (New Patient Entry)"] + sorted(list(patient_records.keys()))
     selected_patient_opt = st.selectbox("పేషెంట్ ఎంచుకోండి (Select Existing Patient or Add New):", patient_options, key="ip_pat_select")
-
     is_existing_pat = selected_patient_opt != "➕ కొత్త పేషెంట్ (New Patient Entry)"
 
-    # పాత పేషెంట్ సెలెక్ట్ చేస్తే వారి పూర్తి హిస్టరీ & టోటల్ అప్‌డేట్ బ్యాలెన్స్ చూపించడం
     prev_pat_bill = 0.0
     prev_pat_paid = 0.0
     prev_pat_bal = 0.0
@@ -455,10 +457,10 @@ elif selected_tab == "3. IP Sale":
         pat_hist = df_ip[
             (df_ip["ip_num"].astype(str).str.strip() == sel_info["ip_num"]) &
             (df_ip["patient_name"].astype(str).str.strip() == sel_info["patient_name"])
-        ].copy()
+        ].sort_values(by="entry_id", ascending=False).copy()
         prev_pat_bill = float(pat_hist["total_amount"].sum())
         prev_pat_paid = float(pat_hist["total_paid"].sum())
-        prev_pat_bal = prev_pat_bill - prev_pat_paid
+        prev_pat_bal = max(0.0, prev_pat_bill - prev_pat_paid)
 
         st.markdown(f"#### 📂 పేషెంట్ పూర్తి హిస్టరీ: **{sel_info['patient_name']}** (IP No: `{sel_info['ip_num']}` | Room: `{sel_info['room_num']}`)")
         h1, h2, h3 = st.columns(3)
@@ -469,6 +471,7 @@ elif selected_tab == "3. IP Sale":
         disp_hist = pat_hist.copy()
         disp_hist["date"] = disp_hist["date"].apply(format_ddmmyyyy)
         disp_hist["admit_date"] = disp_hist["admit_date"].apply(format_ddmmyyyy)
+        disp_hist["discharge_date"] = disp_hist["discharge_date"].apply(format_ddmmyyyy)
         st.dataframe(disp_hist, use_container_width=True)
         st.divider()
 
@@ -514,8 +517,11 @@ elif selected_tab == "3. IP Sale":
         ip_phonepe_paid = amount_input("Paid — PhonePe (కట్టిన PhonePe ₹)", key="ip_phonepe_paid")
 
     ip_total_paid = ip_cash_paid + ip_phonepe_paid
-    ip_balance = ip_total_bill - ip_total_paid
-    new_overall_pat_bal = prev_pat_bal + ip_balance
+    ip_balance = max(0.0, ip_total_bill - ip_total_paid)
+    new_overall_pat_bal = max(0.0, prev_pat_bal + ip_balance)
+
+    if ip_total_paid > ip_total_bill and ip_total_bill > 0:
+        st.caption("ℹ️ కట్టిన మొత్తం బిల్లు కంటే ఎక్కువగా ఉన్నప్పటికీ బ్యాలెన్స్ ₹0.00 గా చూపబడుతోంది.")
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("ఈ బిల్లు మొత్తం", f"₹{ip_total_bill:,.2f}")
@@ -555,11 +561,12 @@ elif selected_tab == "3. IP Sale":
                     st.error(res.get("message"))
 
     if not df_ip.empty:
-        st.markdown("#### 📋 అన్ని IP పేషెంట్ల బిల్లు & బ్యాలెన్స్ జాబితా")
+        st.markdown("#### 📋 అన్ని IP పేషెంట్ల బిల్లు & బ్యాలెన్స్ హిస్టరీ")
         disp_ip = df_ip.sort_values(by="entry_id", ascending=False).copy()
         disp_ip["date"] = disp_ip["date"].apply(format_ddmmyyyy)
         disp_ip["admit_date"] = disp_ip["admit_date"].apply(format_ddmmyyyy)
         disp_ip["discharge_date"] = disp_ip["discharge_date"].apply(format_ddmmyyyy)
+        disp_ip["balance_amount"] = disp_ip["balance_amount"].apply(lambda x: max(0.0, float(x)))
         st.dataframe(disp_ip, use_container_width=True)
         render_delete_section(
             "IP_Sales", df_ip, "entry_id",
@@ -567,10 +574,10 @@ elif selected_tab == "3. IP Sale":
         )
 
 # =============================================================================
-# TAB 4: 4. Distributor payments (HISTORY ON SELECT + COMPULSORY DATE + DELETE)
+# TAB 4: 4. Distributor payments (FULL DISTRIBUTOR HISTORY SHIFTED HERE)
 # =============================================================================
 elif selected_tab == "4. Distributor payments":
-    st.subheader("🚚 4. Distributor payments (స్టాక్ బిల్లులు & చెల్లింపులు)")
+    st.subheader("🚚 4. Distributor payments (స్టాక్ బిల్లులు, హిస్టరీ & చెల్లింపులు)")
 
     if "custom_distributors" not in st.session_state:
         st.session_state["custom_distributors"] = []
@@ -578,7 +585,6 @@ elif selected_tab == "4. Distributor payments":
     sheet_dists = sorted(df_dist["distributor_name"].dropna().astype(str).unique().tolist()) if not df_dist.empty else []
     all_dists = sorted(list(set([d.strip().upper() for d in (sheet_dists + st.session_state["custom_distributors"]) if d.strip()])))
 
-    # కొత్త డిస్ట్రిబ్యూటర్ పేరు యాడ్ చేసే ఆప్షన్
     with st.expander("➕ కొత్త Distributor Name యాడ్ చేయండి (Add New Distributor)", expanded=False):
         nc1, nc2 = st.columns([3, 1])
         with nc1:
@@ -603,25 +609,25 @@ elif selected_tab == "4. Distributor payments":
     else:
         dist_name = selected_dist
 
-    # ఎంచుకున్న డిస్ట్రిబ్యూటర్ పూర్తి హిస్టరీ & పాత బ్యాలెన్స్ చూపించడం
     prev_dist_stock = 0.0
     prev_dist_paid = 0.0
     prev_dist_bal = 0.0
     if dist_name and not df_dist.empty:
-        d_hist = df_dist[df_dist["distributor_name"].astype(str).str.upper() == dist_name].copy()
+        d_hist = df_dist[df_dist["distributor_name"].astype(str).str.upper() == dist_name].sort_values(by="txn_id", ascending=False).copy()
         if not d_hist.empty:
             prev_dist_stock = float(d_hist["stock_amount"].sum())
             prev_dist_paid = float(d_hist["total_paid"].sum())
-            prev_dist_bal = prev_dist_stock - prev_dist_paid
+            prev_dist_bal = max(0.0, prev_dist_stock - prev_dist_paid)
 
-            st.markdown(f"#### 📂 **{dist_name}** — పూర్తి ఖాతా హిస్టరీ")
+            st.markdown(f"#### 📂 **{dist_name}** — పూర్తి ఖాతా & లావాదేవీల హిస్టరీ")
             dh1, dh2, dh3 = st.columns(3)
             dh1.metric("ఇప్పటివరకు మొత్తం స్టాక్", f"₹{prev_dist_stock:,.2f}")
             dh2.metric("ఇప్పటివరకు కట్టినది", f"₹{prev_dist_paid:,.2f}")
             dh3.metric("ఇప్పటివరకు మిగిలిన బాకీ", f"₹{prev_dist_bal:,.2f}")
 
-            disp_d_hist = d_hist.sort_values(by="txn_id", ascending=False).copy()
+            disp_d_hist = d_hist.copy()
             disp_d_hist["date"] = disp_d_hist["date"].apply(format_ddmmyyyy)
+            disp_d_hist["balance_amount"] = disp_d_hist["balance_amount"].apply(lambda x: max(0.0, float(x)))
             st.dataframe(disp_d_hist, use_container_width=True)
             st.divider()
 
@@ -638,13 +644,13 @@ elif selected_tab == "4. Distributor payments":
         paid_phonepe = amount_input("Paid Amount — PhonePe (ఆన్‌లైన్ చెల్లింపు ₹)", key="d_phonepe")
 
     total_paid_now = paid_cash + paid_phonepe
-    bal_now = stock_amt - total_paid_now
-    updated_dist_bal = prev_dist_bal + bal_now
+    bal_now = max(0.0, stock_amt - total_paid_now)
+    updated_dist_bal = max(0.0, prev_dist_bal + bal_now)
 
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Stock Amount", f"₹{stock_amt:,.2f}")
     m2.metric("Paid Amount (Cash + UPI)", f"₹{total_paid_now:,.2f}")
-    m3.metric("ఈ బిల్లు తేడా", f"₹{bal_now:,.2f}")
+    m3.metric("ఈ బిల్లు బ్యాలెన్స్", f"₹{bal_now:,.2f}")
     m4.metric(f"{dist_name or 'Distributor'} అప్‌డేట్ బ్యాలెన్స్", f"₹{updated_dist_bal:,.2f}")
 
     if st.button("💾 Distributor Payment సేవ్ చేయండి", type="primary", use_container_width=True):
@@ -679,7 +685,7 @@ elif selected_tab == "4. Distributor payments":
                     st.error(res.get("message"))
 
     st.divider()
-    st.subheader("📋 డిస్ట్రిబ్యూటర్ల వారీగా మొత్తం బ్యాలెన్స్ సారాంశం")
+    st.subheader("📋 డిస్ట్రిబ్యూటర్ల వారీగా మొత్తం బ్యాలెన్స్ సారాంశం & అన్ని ట్రాన్సాక్షన్స్")
     if df_dist.empty:
         st.info("ఇంకా డిస్ట్రిబ్యూటర్ ఎంట్రీలు నమోదు కాలేదు.")
     else:
@@ -689,7 +695,7 @@ elif selected_tab == "4. Distributor payments":
             Paid_PhonePe=("paid_phonepe", "sum"),
             Paid_Amount=("total_paid", "sum")
         )
-        summary_df["Balance_Amount"] = summary_df["Stock_Amount"] - summary_df["Paid_Amount"]
+        summary_df["Balance_Amount"] = (summary_df["Stock_Amount"] - summary_df["Paid_Amount"]).clip(lower=0.0)
         
         k1, k2, k3 = st.columns(3)
         k1.metric("మొత్తం Stock Amount", f"₹{summary_df['Stock_Amount'].sum():,.2f}")
@@ -704,6 +710,12 @@ elif selected_tab == "4. Distributor payments":
             "Paid_Amount": "Total Paid (₹)",
             "Balance_Amount": "Balance Amount (₹)"
         }), use_container_width=True)
+
+        st.markdown("#### 📜 అన్ని డిస్ట్రిబ్యూటర్ లావాదేవీల హిస్టరీ")
+        all_d_disp = df_dist.sort_values(by="txn_id", ascending=False).copy()
+        all_d_disp["date"] = all_d_disp["date"].apply(format_ddmmyyyy)
+        all_d_disp["balance_amount"] = all_d_disp["balance_amount"].apply(lambda x: max(0.0, float(x)))
+        st.dataframe(all_d_disp, use_container_width=True)
 
         render_delete_section(
             "Distributor_Ledger", df_dist, "txn_id",
@@ -893,7 +905,7 @@ elif selected_tab == "6. Owner Handover":
         )
 
 # =============================================================================
-# TAB 7: 7. Monthly Report (ALWAYS LIVE & UPDATED ALL TRANSACTIONS)
+# TAB 7: 7. Monthly Report (CLEAN UPDATED TRANSACTIONS ONLY — NO SEARCH BOX)
 # =============================================================================
 elif selected_tab == "7. Monthly Report":
     rc1, rc2 = st.columns([4, 1])
@@ -934,11 +946,11 @@ elif selected_tab == "7. Monthly Report":
     tot_op_c, tot_op_p = f_op["cash"].sum(), f_op["phonepe"].sum()
     tot_dr_c, tot_dr_p = f_dr["cash"].sum(), f_dr["phonepe"].sum()
     tot_ip_c, tot_ip_p = f_ip["cash_paid"].sum(), f_ip["phonepe_paid"].sum()
-    tot_ip_bal = f_ip["balance_amount"].sum()
+    tot_ip_bal = f_ip["balance_amount"].apply(lambda x: max(0.0, float(x))).sum()
 
     tot_dist_stock = f_dist["stock_amount"].sum()
     tot_dist_c, tot_dist_p = f_dist["paid_cash"].sum(), f_dist["paid_phonepe"].sum()
-    tot_dist_bal = tot_dist_stock - (tot_dist_c + tot_dist_p)
+    tot_dist_bal = max(0.0, tot_dist_stock - (tot_dist_c + tot_dist_p))
 
     tot_exp_c = f_exp["cash_amount"].sum()
     tot_ho_owner = f_ho["handover_to_owner"].sum()
@@ -971,76 +983,6 @@ elif selected_tab == "7. Monthly Report":
     fig = px.bar(chart_df, x="విభాగం", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — విభాగాల వారీగా Cash vs PhonePe పోలిక")
     st.plotly_chart(fig, use_container_width=True)
 
-    # -------------------------------------------------------------------------
-    # వ్యక్తి / ID వారీగా పూర్తి హిస్టరీ & ట్రాన్సాక్షన్స్ సెర్చ్ (Person / ID History)
-    # -------------------------------------------------------------------------
-    st.divider()
-    st.subheader("🔎 పేరు లేదా ID ద్వారా పూర్తి హిస్టరీ చూడండి (Search History by Name / IP No / Distributor)")
-
-    entity_choices = ["అందరి వివరాలు (Show All)"]
-    for _, r in df_ip.iterrows():
-        p_lbl = f"IP Patient: {r.get('ip_num','')} — {r.get('patient_name','')}"
-        if p_lbl not in entity_choices:
-            entity_choices.append(p_lbl)
-    for d_nm in sorted(df_dist["distributor_name"].dropna().astype(str).unique().tolist()):
-        if d_nm.strip():
-            entity_choices.append(f"Distributor: {d_nm.strip()}")
-    for s_nm in sorted(list(set(STAFF_NAMES))):
-        entity_choices.append(f"Staff: {s_nm}")
-
-    sel_entity = st.selectbox("పేరు లేదా IP నంబర్ ఎంచుకోండి:", entity_choices, key="monthly_entity_search")
-
-    if sel_entity != "అందరి వివరాలు (Show All)":
-        if sel_entity.startswith("IP Patient: "):
-            raw_part = sel_entity.replace("IP Patient: ", "")
-            ip_code = raw_part.split(" — ")[0].strip()
-            sub_ip = df_ip[df_ip["ip_num"].astype(str).str.strip() == ip_code].copy()
-            s_bill = sub_ip["total_amount"].sum()
-            s_paid = sub_ip["total_paid"].sum()
-            s_bal = s_bill - s_paid
-            c_a, c_b, c_c = st.columns(3)
-            c_a.metric("మొత్తం బిల్లు (Total Bill)", f"₹{s_bill:,.2f}")
-            c_b.metric("కట్టిన మొత్తం (Total Paid)", f"₹{s_paid:,.2f}")
-            c_c.metric("మిగిలిన బ్యాలెన్స్ (Balance)", f"₹{s_bal:,.2f}")
-            sub_ip["date"] = sub_ip["date"].apply(format_ddmmyyyy)
-            sub_ip["admit_date"] = sub_ip["admit_date"].apply(format_ddmmyyyy)
-            st.dataframe(sub_ip, use_container_width=True)
-
-        elif sel_entity.startswith("Distributor: "):
-            d_code = sel_entity.replace("Distributor: ", "").strip()
-            sub_d = df_dist[df_dist["distributor_name"].astype(str).str.strip() == d_code].copy()
-            s_stk = sub_d["stock_amount"].sum()
-            s_pd = sub_d["total_paid"].sum()
-            s_bl = s_stk - s_pd
-            c_a, c_b, c_c = st.columns(3)
-            c_a.metric("మొత్తం స్టాక్ (Total Stock)", f"₹{s_stk:,.2f}")
-            c_b.metric("కట్టిన మొత్తం (Total Paid)", f"₹{s_pd:,.2f}")
-            c_c.metric("మిగిలిన బాకీ (Balance)", f"₹{s_bl:,.2f}")
-            sub_d["date"] = sub_d["date"].apply(format_ddmmyyyy)
-            st.dataframe(sub_d, use_container_width=True)
-
-        elif sel_entity.startswith("Staff: "):
-            st_code = sel_entity.replace("Staff: ", "").strip()
-            st.info(f"👤 **{st_code}** నమోదు చేసిన అన్ని లావాదేవీలు:")
-            st_rows = []
-            for lbl, dfr, c_col, p_col, t_col in [
-                ("1. OP Sale", df_op, "cash", "phonepe", "total"),
-                ("2. Dr Fees", df_dr, "cash", "phonepe", "total"),
-                ("3. IP Sale", df_ip, "cash_paid", "phonepe_paid", "total_paid"),
-                ("4. Distributor", df_dist, "paid_cash", "paid_phonepe", "total_paid"),
-            ]:
-                m_df = dfr[dfr["staff_name"].astype(str).str.strip() == st_code]
-                for _, r in m_df.iterrows():
-                    st_rows.append({"Date": format_ddmmyyyy(r["date"]), "Tab": lbl, "Cash (₹)": r[c_col], "PhonePe (₹)": r[p_col], "Total (₹)": r[t_col]})
-            m_exp = df_exp[df_exp["staff_name"].astype(str).str.strip() == st_code]
-            for _, r in m_exp.iterrows():
-                st_rows.append({"Date": format_ddmmyyyy(r["date"]), "Tab": "5. Expendature", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"]})
-            if st_rows:
-                st.dataframe(pd.DataFrame(st_rows), use_container_width=True)
-            else:
-                st.warning("ఈ స్టాఫ్ పేరుతో ఇంకా ఎంట్రీలు లేవు.")
-
-    # అన్ని లావాదేవీలు ఒకేచోట (Unified Transaction Ledger)
     st.divider()
     st.markdown("### 📑 అన్ని విభాగాల పూర్తి లావాదేవీలు (All Updated Transactions)")
     unified_rows = []
@@ -1049,9 +991,9 @@ elif selected_tab == "7. Monthly Report":
     for _, r in f_dr.iterrows():
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "2. Dr Fees", "Details": f"{r.get('doctor_name', '')} {r.get('notes', '')}".strip(), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
     for _, r in f_ip.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "3. IP Sale", "Details": f"{r.get('patient_name', '')} ({r.get('ip_num', '')} | Room: {r.get('room_num', '')})", "Cash (₹)": r["cash_paid"], "PhonePe (₹)": r["phonepe_paid"], "Total (₹)": r["total_paid"], "Balance (₹)": r["balance_amount"], "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "3. IP Sale", "Details": f"{r.get('patient_name', '')} ({r.get('ip_num', '')} | Room: {r.get('room_num', '')})", "Cash (₹)": r["cash_paid"], "PhonePe (₹)": r["phonepe_paid"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_dist.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id",""), "Tab": "4. Distributor", "Details": f"{r.get('distributor_name', '')} (Bill: {r.get('bill_no', '')} | Stock: ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": r["balance_amount"], "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id",""), "Tab": "4. Distributor", "Details": f"{r.get('distributor_name', '')} (Bill: {r.get('bill_no', '')} | Stock: ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_exp.iterrows():
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
     for _, r in f_ho.iterrows():
@@ -1071,16 +1013,6 @@ elif selected_tab == "7. Monthly Report":
     else:
         st.info("ఎంచుకున్న కాలపరిమితిలో ఇంకా లావాదేవీలు నమోదు కాలేదు.")
 
-    with st.expander("🔍 విభాగాల వారీగా విడివిడి పట్టికలు చూడండి (Detailed Tab-wise Tables)"):
-        t1, t2, t3, t4, t5, t6 = st.tabs(["OP Sale", "Dr Fees", "IP Sale", "Distributors", "Expendature", "Handovers"])
-        with t1: st.dataframe(f_op, use_container_width=True)
-        with t2: st.dataframe(f_dr, use_container_width=True)
-        with t3: st.dataframe(f_ip, use_container_width=True)
-        with t4: st.dataframe(f_dist, use_container_width=True)
-        with t5: st.dataframe(f_exp, use_container_width=True)
-        with t6: st.dataframe(f_ho, use_container_width=True)
-
-    # Gemini AI ఆడిట్
     st.divider()
     st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్")
     if st.button("✨ AI ఆడిట్ రిపోర్ట్ తయారు చేయండి", type="primary"):
