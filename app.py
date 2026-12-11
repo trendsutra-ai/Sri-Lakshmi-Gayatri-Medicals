@@ -35,24 +35,26 @@ st.markdown("""
 
     /* పేజీ పైభాగంలోని ఖాళీ తగ్గించి హెడ్డింగ్ పైకి జరిపేలా */
     .block-container {
-        padding-top: 1.1rem !important;
+        padding-top: 0.65rem !important;
         padding-bottom: 2rem !important;
     }
 
-    /* Banner Styling - హెడ్డింగ్ పెద్దదిగా & పైకి జరిపి ఆకర్షణీయంగా */
+    /* Banner Styling - హెడ్డింగ్ పెద్దదిగా, పైకి జరిపి, ఏ స్క్రీన్‌లోనూ కట్ అవ్వకుండా */
     .top-banner {
         background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
-        padding: 1.35rem 1.75rem;
+        padding: 1.25rem 1.75rem;
         border-radius: 14px;
         color: white;
         margin-top: 0rem;
-        margin-bottom: 1rem;
+        margin-bottom: 0.95rem;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 20px;
+        gap: 18px;
         box-shadow: 0 5px 16px rgba(13, 148, 136, 0.28);
         text-align: center;
+        overflow: visible;
     }
     .banner-text-box {
         display: flex;
@@ -60,17 +62,17 @@ st.markdown("""
         align-items: center;
         justify-content: center;
         min-width: 0;
+        max-width: 100%;
     }
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.75rem, 3.6vw, 2.85rem);
+        font-size: clamp(1.6rem, 3.2vw, 2.75rem);
         font-weight: 800;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 1.15;
-        letter-spacing: 0.5px;
+        white-space: normal;
+        word-break: break-word;
+        line-height: 1.2;
+        letter-spacing: 0.4px;
     }
     .banner-subtitle {
         margin: 6px 0 0 0;
@@ -169,10 +171,21 @@ def ask_gemini_ai(prompt_text: str):
     for key in valid_keys:
         try:
             client = genai.Client(api_key=key)
-            res = client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt_text
-            )
+            res = None
+            model_err = ""
+            for m_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+                try:
+                    res = client.models.generate_content(
+                        model=m_name,
+                        contents=prompt_text
+                    )
+                    if res and getattr(res, "text", None):
+                        break
+                except Exception as me:
+                    model_err = str(me)
+                    res = None
+            if not res or not getattr(res, "text", None):
+                raise RuntimeError(model_err or "Empty AI response")
             return res.text
         except Exception as e:
             last_err = str(e)
@@ -1028,3 +1041,6 @@ elif selected_tab == "7. Monthly Report":
             ముఖ్య అంశాలు, పెండింగ్ బ్యాలెన్స్‌లు మరియు 3 ఆర్థిక సలహాలు ఇవ్వండి.
             """
             st.markdown(ask_gemini_ai(prompt))
+```[cite: 24]
+
+`logo.png` ఫైల్ కూడా మీ GitHub రిపోజిటరీ రూట్ ఫోల్డర్‌లో ఉండాలి — ఆ లోగో ఇమేజ్‌ను సేవ్ చేసి అక్కడే అప్‌లోడ్ చేయండి[cite: 22, 25].
