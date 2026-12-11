@@ -33,9 +33,12 @@ st.markdown("""
         visibility: visible !important;
     }
 
-    /* పేజీ పైభాగంలోని ఖాళీ తగ్గించి హెడ్డింగ్ పైకి జరిపేలా */
+    /* Streamlit టాప్ హెడర్ కింద బ్యానర్ కట్ అవ్వకుండా సరైన పై ఖాళీ */
+    header[data-testid="stHeader"] {
+        background: transparent !important;
+    }
     .block-container {
-        padding-top: 0.65rem !important;
+        padding-top: 2.75rem !important;
         padding-bottom: 2rem !important;
     }
 
@@ -132,9 +135,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:68px;height:68px;object-fit:contain;border-radius:12px;background:#ffffff;padding:5px;flex-shrink:0;" />'
+    f'style="width:74px;height:74px;object-fit:contain;background:transparent;padding:0;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:68px;height:68px;border-radius:12px;background:#ffffff;color:#0f766e;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:68px;height:68px;border-radius:12px;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -191,6 +194,11 @@ def ask_gemini_ai(prompt_text: str):
             last_err = str(e)
             continue
     return f"⚠️ AI రిపోర్ట్ విఫలమైంది (API Key చెక్ చేయండి): {last_err}"
+
+def reset_form_keys(keys_to_clear):
+    for k in keys_to_clear:
+        if k in st.session_state:
+            del st.session_state[k]
 
 def amount_input(label: str, key: str, default_val: float = None) -> float:
     """0.00 లైట్ వాటర్‌మార్క్‌తో సులభంగా అమౌంట్ టైప్ చేసే బాక్స్"""
@@ -326,7 +334,7 @@ if selected_tab == "1. OP Sale":
     
     c1, c2 = st.columns(2)
     with c1:
-        op_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date")
+        op_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
         op_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="op_cash")
     with c2:
         op_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="op_staff")
@@ -385,7 +393,7 @@ elif selected_tab == "2. Dr Fees":
     
     c1, c2 = st.columns(2)
     with c1:
-        dr_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date")
+        dr_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
         dr_name = st.text_input("డాక్టర్ పేరు (Doctor Name - Optional)", placeholder="ఉదా: Dr. రమేష్ గారు", key="dr_name")
         dr_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="dr_cash")
     with c2:
@@ -490,7 +498,7 @@ elif selected_tab == "3. IP Sale":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        ip_entry_date = st.date_input("పేమెంట్ / ఎంట్రీ తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_entry_date")
+        ip_entry_date = st.date_input("పేమెంట్ / ఎంట్రీ తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_entry_date", on_change=reset_form_keys, args=(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid"],))
         if is_existing_pat:
             patient_name = st.text_input("Patient Name (పేషెంట్ పేరు)*", value=patient_records[selected_patient_opt]["patient_name"], key="ip_p_name_ex")
             ip_num = st.text_input("IP Number (IP నంబర్)*", value=patient_records[selected_patient_opt]["ip_num"], key="ip_num_ex")
@@ -646,7 +654,7 @@ elif selected_tab == "4. Distributor payments":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        d_date = st.date_input("పేమెంట్ / బిల్లు తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date")
+        d_date = st.date_input("పేమెంట్ / బిల్లు తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
         d_staff = st.selectbox("Staff Name", STAFF_NAMES, key="d_staff")
     with c2:
         bill_no = st.text_input("ఇన్‌వాయిస్ / బిల్ నంబర్", placeholder="INV-2045", key="d_bill")
@@ -744,7 +752,7 @@ elif selected_tab == "5. Expendature":
 
     c1, c2 = st.columns(2)
     with c1:
-        exp_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="exp_date")
+        exp_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
         exp_category = st.selectbox("ఖర్చు రకం (Category)", [
             "టీ / టిఫిన్ / భోజనం",
             "కవర్లు / స్టేషనరీ / ప్రింటింగ్",
@@ -806,7 +814,7 @@ elif selected_tab == "6. Owner Handover":
 
     c1, c2 = st.columns(2)
     with c1:
-        ho_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date")
+        ho_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
     with c2:
         ho_staff = st.selectbox("Staff Name (హ్యాండోవర్ చేస్తున్న వారు)", STAFF_NAMES, key="ho_staff")
 
