@@ -1,32 +1,29 @@
-import os
-import io
-import base64
-import urllib.parse
-from datetime import date, datetime
-import pandas as pd
-import requests
 import streamlit as st
-from PIL import Image
+import requests
+import pandas as pd
+import plotly.express as px
+import base64
+import io
+import os
+from datetime import date, datetime
 from google import genai
 
-# =============================================================================
-# 1. PAGE CONFIGURATION & FAVICON
-# =============================================================================
-favicon_img = Image.open("logo.png") if os.path.exists("logo.png") else "🏥"
-
+# -----------------------------------------------------------------------------
+# 1. PAGE CONFIG
+# -----------------------------------------------------------------------------
 st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Accounts & Expenditure",
-    page_icon=favicon_img,
+    page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="collapsed"
 )
 
-# =============================================================================
-# 2. CUSTOM CSS STYLING
-# =============================================================================
-st.markdown(
-    """
+# -----------------------------------------------------------------------------
+# 2. CUSTOM CSS (Top-Aligned Larger Heading, Clean UI, Hide Share/Star/Pencil)
+# -----------------------------------------------------------------------------
+st.markdown("""
 <style>
+    /* కుడి వైపు పైన Share, Star, Edit/Pencil ఐకాన్లు తొలగించి 3-dots (System/Light/Dark) మాత్రమే ఉంచడం */
     [data-testid="stToolbarActions"],
     [data-testid="stDecoration"],
     .stDeployButton,
@@ -36,39 +33,40 @@ st.markdown(
     #MainMenu {
         visibility: visible !important;
     }
+
+    /* Streamlit టాప్ హెడర్ కింద బ్యానర్ కట్ అవ్వకుండా సరైన పై ఖాళీ */
     header[data-testid="stHeader"] {
         background: transparent !important;
     }
     .block-container {
-        padding-top: 2.2rem !important;
-        padding-bottom: 2.5rem !important;
+        padding-top: 2.75rem !important;
+        padding-bottom: 2rem !important;
     }
 
-    /* Top Banner with Transparent Round Logo */
+    /* Banner Styling - హెడ్డింగ్ పెద్దదిగా, పైకి జరిపి, ఏ స్క్రీన్‌లోనూ కట్ అవ్వకుండా */
     .top-banner {
         background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
-        padding: 1.15rem 1.7rem;
+        padding: 1.25rem 1.75rem;
         border-radius: 14px;
         color: white;
         margin-top: 0rem;
-        margin-bottom: 1rem;
+        margin-bottom: 0.95rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 20px;
-        box-shadow: 0 4px 14px rgba(13, 148, 136, 0.24);
+        gap: 18px;
+        box-shadow: 0 5px 16px rgba(13, 148, 136, 0.28);
         text-align: center;
         overflow: visible;
     }
     .banner-text-box {
         display: flex;
         flex-direction: column;
-        align-items: flex-start;
+        align-items: center;
         justify-content: center;
         min-width: 0;
         max-width: 100%;
-        text-align: left;
     }
     .banner-title {
         margin: 0;
@@ -81,26 +79,41 @@ st.markdown(
         letter-spacing: 0.4px;
     }
     .banner-subtitle {
-        margin: 4px 0 0 0;
-        color: #ccfbf1;
-        font-size: clamp(0.95rem, 1.45vw, 1.15rem);
-        font-weight: 500;
+        margin: 6px 0 0 0;
+        color: #e0f2fe;
+        font-size: clamp(1.0rem, 1.55vw, 1.25rem);
+        font-weight: 600;
         letter-spacing: 0.4px;
-        opacity: 0.94;
     }
 
-    /* Centered Department Selector Label & 7-Tab Radio Pills */
-    [data-testid="stRadio"] > label {
-        display: block !important;
-        width: 100% !important;
-        text-align: center !important;
-        font-size: 1.08rem !important;
-        font-weight: 700 !important;
-        margin-bottom: 6px !important;
+    /* Smaller & cleaner Telugu text sizing across UI */
+    html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
+    label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
+    .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
+        font-size: 0.84rem !important;
+        line-height: 1.38 !important;
     }
+    h1, .stMarkdown h1 {
+        font-size: 1.35rem !important;
+    }
+    h2, .stMarkdown h2 {
+        font-size: 1.15rem !important;
+    }
+    h3, .stMarkdown h3, [data-testid="stSubheader"] {
+        font-size: 1.02rem !important;
+        font-weight: 700 !important;
+    }
+    h4, .stMarkdown h4 {
+        font-size: 0.92rem !important;
+        font-weight: 700 !important;
+    }
+    [data-testid="stMetricLabel"] {
+        font-size: 0.78rem !important;
+    }
+
+    /* 7 Tabs Radio Pills Styling */
     div[role="radiogroup"] {
         flex-wrap: wrap;
-        justify-content: center !important;
         gap: 8px;
         background-color: rgba(13, 148, 136, 0.06);
         padding: 10px;
@@ -108,41 +121,35 @@ st.markdown(
         border: 1px solid rgba(13, 148, 136, 0.2);
     }
     div[role="radiogroup"] label {
-        padding: 6px 12px !important;
+        padding: 5px 10px !important;
         border-radius: 8px !important;
         font-weight: 600 !important;
+        font-size: 0.82rem !important;
     }
 
-    .summary-card {
-        background: rgba(13, 148, 136, 0.05);
-        border: 1px solid rgba(13, 148, 136, 0.22);
-        border-radius: 12px;
-        padding: 1rem 1.2rem;
-        margin-top: 0.6rem;
-        margin-bottom: 0.8rem;
-    }
-
+    /* Placeholder (0.00 watermark) స్పష్టంగా కనిపించేలా */
     input::placeholder {
         opacity: 0.45 !important;
         font-style: italic;
     }
+
+    /* Buttons & Metrics */
     .stButton>button, .stDownloadButton>button {
         border-radius: 8px;
         font-weight: 600;
-        padding: 0.5rem 1rem;
+        padding: 0.45rem 0.9rem;
+        font-size: 0.84rem !important;
     }
     [data-testid="stMetricValue"] {
-        font-size: 1.45rem !important;
+        font-size: 1.35rem !important;
         font-weight: 700 !important;
     }
 </style>
-""",
-    unsafe_allow_html=True,
-)
+""", unsafe_allow_html=True)
 
-# =============================================================================
-# 3. HEADER BANNER RENDER
-# =============================================================================
+# -----------------------------------------------------------------------------
+# 3. LOGO & TOP-ALIGNED LARGE HEADER BANNER
+# -----------------------------------------------------------------------------
 def get_logo_base64():
     for fname in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
         if os.path.exists(fname):
@@ -153,17 +160,15 @@ def get_logo_base64():
                 return f"data:image/{ext};base64,{base64.b64encode(f.read()).decode()}"
     return ""
 
-
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:96px;height:96px;border-radius:50%;object-fit:contain;background:transparent;padding:0;flex-shrink:0;" />'
+    f'style="width:94px;height:94px;border-radius:50%;object-fit:cover;background:transparent;padding:0;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:94px;height:94px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:36px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
-st.markdown(
-    f"""
+st.markdown(f"""
 <div class="top-banner">
     {logo_html}
     <div class="banner-text-box">
@@ -171,138 +176,154 @@ st.markdown(
         <div class="banner-subtitle">Daily, Monthly Accounts &amp; Expenditure</div>
     </div>
 </div>
-""",
-    unsafe_allow_html=True,
-)
+""", unsafe_allow_html=True)
 
-# =============================================================================
-# 4. CONSTANTS & UTILITY FUNCTIONS
-# =============================================================================
-GAS_URL = st.secrets.get("GAS_URL", os.environ.get("GAS_URL", ""))
-STAFF_LIST = ["Hemachandra", "Ramesh", "Suresh", "Kavitha", "Other"]
-EXPENSE_CATEGORIES = [
-    "Electricity / Power Bill",
-    "Staff Tea / Snacks",
-    "Cleaning / Maintenance",
-    "Stationery / Printing",
-    "Transport / Delivery",
-    "Miscellaneous",
-]
-MONTHS_LIST = [
-    "01 - January",
-    "02 - February",
-    "03 - March",
-    "04 - April",
-    "05 - May",
-    "06 - June",
-    "07 - July",
-    "08 - August",
-    "09 - September",
-    "10 - October",
-    "11 - November",
-    "12 - December",
-]
+# -----------------------------------------------------------------------------
+# 4. SECRETS, DATE & AMOUNT HELPERS
+# -----------------------------------------------------------------------------
+APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
+GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
+STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
 
-
-def to_num(val):
+def call_backend(payload: dict):
+    if not APPS_SCRIPT_URL:
+        return {"status": "error", "message": "APPS_SCRIPT_URL సెట్ చేయబడలేదు (Streamlit Secrets చెక్ చేయండి)."}
     try:
-        if val is None or val == "":
-            return 0.0
-        s = str(val).replace("₹", "").replace(",", "").strip()
-        return float(s) if s else 0.0
-    except Exception:
+        resp = requests.post(APPS_SCRIPT_URL, json=payload, timeout=25)
+        return resp.json()
+    except Exception as e:
+        return {"status": "error", "message": f"కనెక్షన్ ఎర్రర్: {str(e)}"}
+
+def ask_gemini_ai(prompt_text: str):
+    valid_keys = [str(k).strip() for k in GEMINI_KEYS if str(k).strip() and "YOUR_" not in str(k)]
+    if not valid_keys:
+        return "⚠️ Streamlit Secrets లో సరైన GEMINI_KEYS ఇవ్వబడలేదు. దయచేసి Google AI Studio నుండి పొందిన సరైన API Key ని Secrets లో చేర్చండి."
+    last_err = ""
+    for key in valid_keys:
+        try:
+            client = genai.Client(api_key=key)
+            res = None
+            model_err = ""
+            for m_name in ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite", "gemini-2.5-flash"]:
+                try:
+                    res = client.models.generate_content(
+                        model=m_name,
+                        contents=prompt_text
+                    )
+                    if res and getattr(res, "text", None):
+                        break
+                except Exception as me:
+                    model_err = str(me)
+                    res = None
+            if not res or not getattr(res, "text", None):
+                raise RuntimeError(model_err or "Empty AI response")
+            return res.text
+        except Exception as e:
+            last_err = str(e)
+            continue
+    return f"⚠️ AI రిపోర్ట్ విఫలమైంది (API Key చెక్ చేయండి): {last_err}"
+
+def reset_form_keys(keys_to_clear):
+    for k in keys_to_clear:
+        if k in st.session_state:
+            del st.session_state[k]
+
+def amount_input(label: str, key: str, default_val: float = None) -> float:
+    """0.00 లైట్ వాటర్‌మార్క్‌తో సులభంగా అమౌంట్ టైప్ చేసే బాక్స్"""
+    init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
+    raw_val = st.text_input(label, value=init_str, placeholder="0.00", key=key)
+    cleaned = str(raw_val).replace(",", "").strip()
+    if not cleaned:
+        return 0.0
+    try:
+        num = float(cleaned)
+        return max(0.0, num)
+    except ValueError:
+        st.caption("⚠️ దయచేసి అంకెలు (Numbers) మాత్రమే టైప్ చేయండి.")
         return 0.0
 
+def format_ddmmyyyy(d_val) -> str:
+    """ఏ తేదీనైనా DD/MM/YYYY ఫార్మాట్‌లోకి మార్చడం"""
+    if not d_val:
+        return ""
+    s = str(d_val).strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        parts = s[:10].split("-")
+        return f"{parts[2]}/{parts[1]}/{parts[0]}"
+    return s
 
-def fmt_ddmmyyyy(d):
-    if isinstance(d, (date, datetime)):
-        return d.strftime("%d/%m/%Y")
-    return str(d).strip()
+def to_iso_date(d_obj) -> str:
+    """Google Sheet లో సేవ్ చేయడానికి YYYY-MM-DD ఫార్మాట్"""
+    if isinstance(d_obj, date):
+        return d_obj.strftime("%Y-%m-%d")
+    return str(d_obj)
 
+def safe_df(data_list, expected_cols):
+    if not data_list:
+        return pd.DataFrame(columns=expected_cols)
+    df = pd.DataFrame(data_list)
+    for col in expected_cols:
+        if col not in df.columns:
+            df[col] = 0.0 if any(k in col for k in ["amount", "cash", "phonepe", "paid", "balance", "closing", "total"]) else ""
+    return df
 
-def parse_dt(val):
-    if val is None:
-        return pd.NaT
-    s = str(val).strip()
-    if not s:
-        return pd.NaT
-    for fmt in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y", "%m/%d/%Y"):
-        try:
-            return pd.to_datetime(datetime.strptime(s[:10], fmt))
-        except Exception:
-            continue
-    return pd.to_datetime(s, errors="coerce")
+def to_num(df, cols):
+    for c in cols:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+    return df
 
-
-def filter_by_date_str(df, target_date_str, date_col="date"):
-    if df is None or df.empty or date_col not in df.columns:
-        return pd.DataFrame()
-    return df[df[date_col].astype(str).str.strip() == str(target_date_str).strip()].copy()
-
-
-def filter_by_month_year(df, month_idx, year_val, date_col="date"):
-    if df is None or df.empty or date_col not in df.columns:
-        return pd.DataFrame()
-    tmp = df.copy()
-    tmp["_dt"] = tmp[date_col].apply(parse_dt)
-    tmp = tmp.dropna(subset=["_dt"])
-    return tmp[(tmp["_dt"].dt.month == int(month_idx)) & (tmp["_dt"].dt.year == int(year_val))].copy()
-
-
-def post_action(payload):
-    if not GAS_URL:
-        st.warning("GAS_URL సెట్ చేయలేదు. st.secrets['GAS_URL'] లో మీ Google Apps Script Web App URL ఇవ్వండి.")
-        return False, {}
-    try:
-        resp = requests.post(GAS_URL, json=payload, timeout=25)
-        data = resp.json() if resp.text else {}
-        if resp.status_code == 200 and data.get("status", "ok") != "error":
-            return True, data
-        return False, data
-    except Exception as e:
-        st.error(f"Server Error: {e}")
-        return False, {}
-
-
-@st.cache_data(ttl=15, show_spinner=False)
-def load_all_sheets():
-    empty_bundle = {
-        "op": pd.DataFrame(),
-        "dr": pd.DataFrame(),
-        "ip": pd.DataFrame(),
-        "dist": pd.DataFrame(),
-        "exp": pd.DataFrame(),
-        "handover": pd.DataFrame(),
-    }
-    if not GAS_URL:
-        return empty_bundle
-    try:
-        resp = requests.get(GAS_URL, params={"action": "get_all"}, timeout=25)
-        raw = resp.json() if resp.text else {}
-        bundle = {}
-        for k in empty_bundle.keys():
-            rows = raw.get(k, [])
-            bundle[k] = pd.DataFrame(rows) if isinstance(rows, list) else pd.DataFrame()
-        return bundle
-    except Exception:
-        return empty_bundle
-
-
-def refresh_data():
-    load_all_sheets.clear()
-    st.rerun()
-
-
-def reset_form_keys(keys_dict):
-    """ఫామ్ ఇన్‌పుట్ ఫీల్డ్‌లను తిరిగి డిఫాల్ట్ (0.0 / ఖాళీ) విలువలకు రీసెట్ చేస్తుంది."""
-    for k, v in keys_dict.items():
-        st.session_state[k] = v
-
+def render_delete_section(sheet_name: str, df: pd.DataFrame, id_col: str, label_builder):
+    """ఏ ట్యాబ్ నుండైనా తప్పు ఎంట్రీని Google Sheet నుండి కూడా డిలీట్ చేసే విభాగం"""
+    if df.empty or id_col not in df.columns:
+        return
+    with st.expander("🗑️ తప్పు ఎంట్రీని తొలగించండి (Delete Wrong Entry from App & Google Sheet)"):
+        df_rev = df.iloc[::-1].copy()
+        options_map = {}
+        for _, r in df_rev.iterrows():
+            eid = str(r.get(id_col, "")).strip()
+            if eid:
+                options_map[label_builder(r)] = eid
+        if not options_map:
+            st.info("తొలగించడానికి ఎంట్రీ ఐడీలు లేవు.")
+            return
+        sel_label = st.selectbox("తొలగించాల్సిన ఎంట్రీని ఎంచుకోండి:", list(options_map.keys()), key=f"del_sel_{sheet_name}")
+        target_id = options_map[sel_label]
+        confirm_del = st.checkbox(f"అవును, ఈ ఎంట్రీని ({target_id}) Google Sheet నుండి శాశ్వతంగా తొలగించండి", key=f"del_chk_{sheet_name}")
+        if st.button("🗑️ Delete Entry", type="secondary", key=f"del_btn_{sheet_name}"):
+            if not confirm_del:
+                st.warning("దయచేసి ముందుగా పై చెక్‌బాక్స్ టిక్ చేయండి.")
+            else:
+                with st.spinner("Google Sheet నుండి తొలగించబడుతోంది..."):
+                    res = call_backend({
+                        "action": "delete_entry",
+                        "sheet_name": sheet_name,
+                        "entry_id": target_id
+                    })
+                    if res.get("status") == "success":
+                        st.success(res.get("message", "ఎంట్రీ తొలగించబడింది!"))
+                        st.rerun()
+                    else:
+                        st.error(res.get("message"))
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
-    """ఒకటి లేదా అంతకంటే ఎక్కువ డేటా టేబుళ్లను శుభ్రమైన Excel (.xlsx) ఫైల్ బైట్స్‌గా తయారు చేస్తుంది."""
+    """ఒకటి లేదా అంతకంటే ఎక్కువ డేటా టేబుళ్లను Excel (.xlsx) ఫైల్ బైట్స్‌గా మారుస్తుంది."""
     output = io.BytesIO()
-    with pd.ExcelWriter(output, engine="openpyxl") as writer:
+    engine = None
+    try:
+        import openpyxl  # noqa: F401
+        engine = "openpyxl"
+    except Exception:
+        try:
+            import xlsxwriter  # noqa: F401
+            engine = "xlsxwriter"
+        except Exception:
+            engine = None
+
+    if not engine:
+        return None
+
+    with pd.ExcelWriter(output, engine=engine) as writer:
         if summary_rows:
             pd.DataFrame(summary_rows).to_excel(writer, sheet_name="Summary", index=False)
         for sname, df in sheets_dict.items():
@@ -310,247 +331,198 @@ def build_excel_bytes(sheets_dict, summary_rows=None):
             if df is None or df.empty:
                 pd.DataFrame([{"Info": "No records found"}]).to_excel(writer, sheet_name=clean_name, index=False)
             else:
-                drop_cols = [c for c in ["_dt"] if c in df.columns]
+                drop_cols = [c for c in ["_dt", "Date_Sort"] if c in df.columns]
                 df.drop(columns=drop_cols).to_excel(writer, sheet_name=clean_name, index=False)
     output.seek(0)
     return output.getvalue()
 
+def render_report_downloads(prefix_key, filename_base, df, summary_rows=None):
+    """CSV మరియు వీలైతే Excel (.xlsx) డౌన్‌లోడ్ బటన్లు చూపిస్తుంది."""
+    csv_bytes = df.drop(columns=[c for c in ["_dt", "Date_Sort"] if c in df.columns]).to_csv(index=False).encode("utf-8-sig") if (df is not None and not df.empty) else "No records found\n".encode("utf-8-sig")
+    xlsx_bytes = build_excel_bytes({filename_base[:28]: df}, summary_rows=summary_rows)
+    if xlsx_bytes is not None:
+        c1, c2 = st.columns(2)
+        c1.download_button(
+            label=f"📥 Download Excel ({filename_base}.xlsx)",
+            data=xlsx_bytes,
+            file_name=f"{filename_base}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            use_container_width=True,
+            key=f"dl_xlsx_{prefix_key}",
+        )
+        c2.download_button(
+            label=f"📄 Download CSV ({filename_base}.csv)",
+            data=csv_bytes,
+            file_name=f"{filename_base}.csv",
+            mime="text/csv",
+            use_container_width=True,
+            key=f"dl_csv_{prefix_key}",
+        )
+    else:
+        st.download_button(
+            label=f"📄 Download CSV ({filename_base}.csv)",
+            data=csv_bytes,
+            file_name=f"{filename_base}.csv",
+            mime="text/csv",
+            use_container_width=True,
+            key=f"dl_csv_{prefix_key}",
+        )
 
-def build_csv_bytes(df):
-    if df is None or df.empty:
-        return "No records found\n".encode("utf-8-sig")
-    drop_cols = [c for c in ["_dt"] if c in df.columns]
-    return df.drop(columns=drop_cols).to_csv(index=False).encode("utf-8-sig")
-
-
-def render_download_buttons(prefix_key, filename_base, df, summary_rows=None):
-    """ప్రతి ట్యాబ్ రిపోర్ట్ కింద Excel (.xlsx) మరియు CSV డౌన్‌లోడ్ బటన్లు చూపిస్తుంది."""
-    d1, d2 = st.columns(2)
-    xlsx_data = build_excel_bytes({filename_base[:28]: df}, summary_rows=summary_rows)
-    csv_data = build_csv_bytes(df)
-    d1.download_button(
-        label=f"📥 Download Excel ({filename_base}.xlsx)",
-        data=xlsx_data,
-        file_name=f"{filename_base}.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True,
-        key=f"dl_xlsx_{prefix_key}",
-    )
-    d2.download_button(
-        label=f"📄 Download CSV ({filename_base}.csv)",
-        data=csv_data,
-        file_name=f"{filename_base}.csv",
-        mime="text/csv",
-        use_container_width=True,
-        key=f"dl_csv_{prefix_key}",
-    )
-
-
-def render_delete_expander(sheet_key, df, id_col="entry_id", title="🗑️ తప్పు ఎంట్రీని తొలగించండి (Delete Wrong Entry)"):
-    if df is None or df.empty or id_col not in df.columns:
+def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, mode="cash_upi"):
+    """ప్రతి ట్యాబ్‌కు Daily Report & Monthly Report టోటల్స్, బ్యాలెన్స్ మరియు డౌన్‌లోడ్‌లు అందిస్తుంది."""
+    if df is None or df.empty or "date" not in df.columns:
         return
-    ids = [str(x) for x in df[id_col].dropna().astype(str).tolist() if str(x).strip()]
-    if not ids:
-        return
-    with st.expander(title):
-        sel_id = st.selectbox("తొలగించాల్సిన Entry ID ఎంచుకోండి", ids, key=f"del_sel_{sheet_key}")
-        if st.button("ఎంట్రీని శాశ్వతంగా తొలగించు", key=f"del_btn_{sheet_key}", type="secondary"):
-            ok, _ = post_action({"action": "delete", "sheet": sheet_key, "entry_id": sel_id})
-            if ok:
-                st.success(f"Entry {sel_id} తొలగించబడింది.")
-                refresh_data()
-
-
-def render_tab_daily_and_monthly_reports(tab_key, tab_label, full_df, selected_date_str, mode="cash_upi"):
-    """
-    అన్ని ట్యాబ్‌లలో (1 to 6) విడివిడిగా:
-      - Daily Report (తేదీ ఆధారంగా) + Grand Total / Balance + Excel & CSV Download
-      - Monthly Report (నెల & సంవత్సరం ఆధారంగా) + Grand Total / Balance + Excel & CSV Download
-    అందిస్తుంది.
-    """
     st.markdown("---")
-    st.markdown(f"### 📑 {tab_label} — Daily & Monthly Reports (అధికారిక టోటల్స్ & డౌన్‌లోడ్)")
+    st.markdown(f"#### 📑 {tab_label} — Daily & Monthly Reports")
 
-    rep_mode = st.radio(
-        "రిపోర్ట్ రకం ఎంచుకోండి",
-        ["📅 Daily Report", "📆 Monthly Report", "📊 Daily & Monthly (రెండూ)"],
+    rep_choice = st.radio(
+        "రిపోర్ట్ రకం ఎంచుకోండి:",
+        ["📅 Daily Report", "📆 Monthly Report", "📊 Daily & Monthly"],
         horizontal=True,
-        key=f"rep_mode_{tab_key}",
+        key=f"tab_rep_choice_{tab_key}",
     )
 
-    def _sum_col(df, col):
-        if df is None or df.empty or col not in df.columns:
+    sel_iso = to_iso_date(selected_date_obj)
+    sel_dd = format_ddmmyyyy(sel_iso)
+    sel_ym = sel_iso[:7] if len(sel_iso) >= 7 else date.today().strftime("%Y-%m")
+
+    def _sum(sub, col):
+        if sub is None or sub.empty or col not in sub.columns:
             return 0.0
-        return df[col].apply(to_num).sum()
+        return float(pd.to_numeric(sub[col], errors="coerce").fillna(0.0).sum())
 
-    def _compute_summary(sub_df, period_title):
-        if sub_df is None or sub_df.empty:
-            if mode == "cash_upi":
-                return [
-                    {"Period": period_title, "Metric": "Cash Total", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "PhonePe Total", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Grand Total", "Amount (₹)": 0.0},
-                ]
-            elif mode in ("ip", "dist"):
-                return [
-                    {"Period": period_title, "Metric": "Grand Total Bills", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Grand Total Paid", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Total Cash", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Total PhonePe", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Balance", "Amount (₹)": 0.0},
-                ]
-            elif mode == "exp":
-                return [
-                    {"Period": period_title, "Metric": "Grand Total Expenditure", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Entries Count", "Amount (₹)": 0},
-                ]
-            else:
-                return [
-                    {"Period": period_title, "Metric": "Grand Total Handover Cash", "Amount (₹)": 0.0},
-                    {"Period": period_title, "Metric": "Total Counter Cash", "Amount (₹)": 0.0},
-                ]
-
+    def _summary_rows(sub, title_lbl):
         if mode == "cash_upi":
-            c_s = _sum_col(sub_df, "cash")
-            u_s = _sum_col(sub_df, "phonepe")
-            g_s = _sum_col(sub_df, "total") if "total" in sub_df.columns else (c_s + u_s)
+            c_v = _sum(sub, "cash")
+            p_v = _sum(sub, "phonepe")
+            t_v = _sum(sub, "total") if (sub is not None and not sub.empty and "total" in sub.columns) else (c_v + p_v)
             return [
-                {"Period": period_title, "Metric": "Cash Total", "Amount (₹)": round(c_s, 2)},
-                {"Period": period_title, "Metric": "PhonePe Total", "Amount (₹)": round(u_s, 2)},
-                {"Period": period_title, "Metric": "Grand Total", "Amount (₹)": round(g_s, 2)},
+                {"Period": title_lbl, "Metric": "Cash Total", "Amount (₹)": round(c_v, 2)},
+                {"Period": title_lbl, "Metric": "PhonePe Total", "Amount (₹)": round(p_v, 2)},
+                {"Period": title_lbl, "Metric": "Grand Total", "Amount (₹)": round(t_v, 2)},
             ]
-        elif mode in ("ip", "dist"):
-            bill_col = "total_amount" if "total_amount" in sub_df.columns else "bill_amount"
-            b_s = _sum_col(sub_df, bill_col)
-            cp_s = _sum_col(sub_df, "cash_paid")
-            up_s = _sum_col(sub_df, "phonepe_paid")
-            p_s = _sum_col(sub_df, "total_paid") if "total_paid" in sub_df.columns else (cp_s + up_s)
-            bal_s = max(0.0, b_s - p_s)
+        elif mode == "ip":
+            b_v = _sum(sub, "total_amount")
+            c_v = _sum(sub, "cash_paid")
+            p_v = _sum(sub, "phonepe_paid")
+            t_v = _sum(sub, "total_paid") if (sub is not None and not sub.empty and "total_paid" in sub.columns) else (c_v + p_v)
+            bal_v = max(0.0, b_v - t_v)
             return [
-                {"Period": period_title, "Metric": "Grand Total Bills", "Amount (₹)": round(b_s, 2)},
-                {"Period": period_title, "Metric": "Grand Total Paid", "Amount (₹)": round(p_s, 2)},
-                {"Period": period_title, "Metric": "Total Cash", "Amount (₹)": round(cp_s, 2)},
-                {"Period": period_title, "Metric": "Total PhonePe", "Amount (₹)": round(up_s, 2)},
-                {"Period": period_title, "Metric": "Balance", "Amount (₹)": round(bal_s, 2)},
+                {"Period": title_lbl, "Metric": "Total Bills", "Amount (₹)": round(b_v, 2)},
+                {"Period": title_lbl, "Metric": "Total Paid", "Amount (₹)": round(t_v, 2)},
+                {"Period": title_lbl, "Metric": "Paid Cash", "Amount (₹)": round(c_v, 2)},
+                {"Period": title_lbl, "Metric": "Paid PhonePe", "Amount (₹)": round(p_v, 2)},
+                {"Period": title_lbl, "Metric": "Balance", "Amount (₹)": round(bal_v, 2)},
+            ]
+        elif mode == "dist":
+            s_v = _sum(sub, "stock_amount")
+            c_v = _sum(sub, "paid_cash")
+            p_v = _sum(sub, "paid_phonepe")
+            t_v = _sum(sub, "total_paid") if (sub is not None and not sub.empty and "total_paid" in sub.columns) else (c_v + p_v)
+            bal_v = max(0.0, s_v - t_v)
+            return [
+                {"Period": title_lbl, "Metric": "Stock Amount", "Amount (₹)": round(s_v, 2)},
+                {"Period": title_lbl, "Metric": "Total Paid", "Amount (₹)": round(t_v, 2)},
+                {"Period": title_lbl, "Metric": "Paid Cash", "Amount (₹)": round(c_v, 2)},
+                {"Period": title_lbl, "Metric": "Paid PhonePe", "Amount (₹)": round(p_v, 2)},
+                {"Period": title_lbl, "Metric": "Balance", "Amount (₹)": round(bal_v, 2)},
             ]
         elif mode == "exp":
-            a_s = _sum_col(sub_df, "amount")
+            e_v = _sum(sub, "cash_amount")
             return [
-                {"Period": period_title, "Metric": "Grand Total Expenditure", "Amount (₹)": round(a_s, 2)},
-                {"Period": period_title, "Metric": "Entries Count", "Amount (₹)": len(sub_df)},
+                {"Period": title_lbl, "Metric": "Total Cash Expenditure", "Amount (₹)": round(e_v, 2)},
+                {"Period": title_lbl, "Metric": "Entries Count", "Amount (₹)": len(sub) if sub is not None else 0},
             ]
         else:
-            ho_s = _sum_col(sub_df, "handover_cash")
-            cnt_s = _sum_col(sub_df, "counter_cash")
-            cin_s = _sum_col(sub_df, "cash_in")
-            pin_s = _sum_col(sub_df, "phonepe_in")
+            ho_v = _sum(sub, "handover_to_owner")
+            rt_v = _sum(sub, "retained_in_counter")
             return [
-                {"Period": period_title, "Metric": "Total Cash In", "Amount (₹)": round(cin_s, 2)},
-                {"Period": period_title, "Metric": "Total PhonePe In", "Amount (₹)": round(pin_s, 2)},
-                {"Period": period_title, "Metric": "Grand Total Handover Cash", "Amount (₹)": round(ho_s, 2)},
-                {"Period": period_title, "Metric": "Total Counter Cash", "Amount (₹)": round(cnt_s, 2)},
+                {"Period": title_lbl, "Metric": "Total Handover to Owner", "Amount (₹)": round(ho_v, 2)},
+                {"Period": title_lbl, "Metric": "Total Retained in Counter", "Amount (₹)": round(rt_v, 2)},
             ]
 
-    def _render_metrics_ui(summary_list, label_prefix):
-        vals = {item["Metric"]: item["Amount (₹)"] for item in summary_list}
+    def _show_metrics(rows):
+        m_map = {r["Metric"]: r["Amount (₹)"] for r in rows}
         if mode == "cash_upi":
-            c1, c2, c3 = st.columns(3)
-            c1.metric(f"{label_prefix} Cash Total", f"₹{vals['Cash Total']:,.2f}")
-            c2.metric(f"{label_prefix} PhonePe Total", f"₹{vals['PhonePe Total']:,.2f}")
-            c3.metric(f"{label_prefix} Grand Total", f"₹{vals['Grand Total']:,.2f}")
+            a, b, c = st.columns(3)
+            a.metric("Cash Total", f"₹{m_map['Cash Total']:,.2f}")
+            b.metric("PhonePe Total", f"₹{m_map['PhonePe Total']:,.2f}")
+            c.metric("Grand Total", f"₹{m_map['Grand Total']:,.2f}")
         elif mode in ("ip", "dist"):
-            c1, c2, c3, c4 = st.columns(4)
-            c1.metric(f"{label_prefix} Grand Total Bills", f"₹{vals['Grand Total Bills']:,.2f}")
-            c2.metric(
-                f"{label_prefix} Grand Total Paid",
-                f"₹{vals['Grand Total Paid']:,.2f}",
-                delta=f"Cash: ₹{vals['Total Cash']:,.0f} | UPI: ₹{vals['Total PhonePe']:,.0f}",
-            )
-            c3.metric(f"{label_prefix} Total Cash", f"₹{vals['Total Cash']:,.2f}")
-            c4.metric(f"{label_prefix} Balance", f"₹{vals['Balance']:,.2f}")
+            a, b, c, d = st.columns(4)
+            a.metric("Total Bills / Stock", f"₹{m_map['Total Bills' if mode=='ip' else 'Stock Amount']:,.2f}")
+            b.metric("Total Paid", f"₹{m_map['Total Paid']:,.2f}", delta=f"Cash ₹{m_map['Paid Cash']:,.0f} | UPI ₹{m_map['Paid PhonePe']:,.0f}")
+            c.metric("Paid Cash", f"₹{m_map['Paid Cash']:,.2f}")
+            d.metric("Balance", f"₹{m_map['Balance']:,.2f}")
         elif mode == "exp":
-            c1, c2 = st.columns(2)
-            c1.metric(f"{label_prefix} Grand Total Expenditure", f"₹{vals['Grand Total Expenditure']:,.2f}")
-            c2.metric(f"{label_prefix} Entries Count", f"{int(vals['Entries Count'])}")
+            a, b = st.columns(2)
+            a.metric("Total Cash Expenditure", f"₹{m_map['Total Cash Expenditure']:,.2f}")
+            b.metric("Entries Count", f"{int(m_map['Entries Count'])}")
         else:
-            c1, c2, c3, c4 = st.columns(4)
-            c1.metric(f"{label_prefix} Total Cash In", f"₹{vals['Total Cash In']:,.2f}")
-            c2.metric(f"{label_prefix} Total PhonePe In", f"₹{vals['Total PhonePe In']:,.2f}")
-            c3.metric(f"{label_prefix} Grand Total Handover", f"₹{vals['Grand Total Handover Cash']:,.2f}")
-            c4.metric(f"{label_prefix} Counter Cash", f"₹{vals['Total Counter Cash']:,.2f}")
+            a, b = st.columns(2)
+            a.metric("Total Handover to Owner", f"₹{m_map['Total Handover to Owner']:,.2f}")
+            b.metric("Total Retained in Counter", f"₹{m_map['Total Retained in Counter']:,.2f}")
 
-    show_daily = rep_mode in ("📅 Daily Report", "📊 Daily & Monthly (రెండూ)")
-    show_monthly = rep_mode in ("📆 Monthly Report", "📊 Daily & Monthly (రెండూ)")
-
-    if show_daily:
-        daily_df = filter_by_date_str(full_df, selected_date_str, "date")
-        if not daily_df.empty and "balance_amount" in daily_df.columns:
-            daily_df["balance_amount"] = daily_df["balance_amount"].apply(lambda x: max(0.0, to_num(x)))
-        st.markdown(f"#### 📅 Daily Report — తేదీ: `{selected_date_str}`")
-        if not daily_df.empty:
-            st.dataframe(daily_df, use_container_width=True, hide_index=True)
+    if rep_choice in ("📅 Daily Report", "📊 Daily & Monthly"):
+        d_sub = df[df["date"].astype(str).str.strip() == sel_iso].copy()
+        st.markdown(f"**📅 Daily Report — {sel_dd}**")
+        if not d_sub.empty:
+            d_disp = d_sub.copy()
+            d_disp["date"] = d_disp["date"].apply(format_ddmmyyyy)
+            if "balance_amount" in d_disp.columns:
+                d_disp["balance_amount"] = pd.to_numeric(d_disp["balance_amount"], errors="coerce").fillna(0.0).clip(lower=0.0)
+            st.dataframe(d_disp, use_container_width=True)
         else:
-            st.info(f"{selected_date_str} తేదీకి ఎంట్రీలు లేవు.")
-        d_summary = _compute_summary(daily_df, f"Daily ({selected_date_str})")
-        _render_metrics_ui(d_summary, f"Daily ({selected_date_str})")
-        safe_date_fn = selected_date_str.replace("/", "-")
-        render_download_buttons(
-            f"{tab_key}_daily_{safe_date_fn}",
-            f"{tab_key}_Daily_Report_{safe_date_fn}",
-            daily_df,
-            summary_rows=d_summary,
-        )
+            st.caption(f"{sel_dd} తేదీకి రికార్డులు లేవు.")
+        d_rows = _summary_rows(d_sub, f"Daily ({sel_dd})")
+        _show_metrics(d_rows)
+        render_report_downloads(f"{tab_key}_d_{sel_iso}", f"{tab_key}_Daily_{sel_dd.replace('/', '-')}", d_sub, d_rows)
 
-    if show_monthly:
-        today_obj = date.today()
-        m_col1, m_col2 = st.columns(2)
-        sel_month_label = m_col1.selectbox(
-            "నెల (Month) ఎంచుకోండి",
-            MONTHS_LIST,
-            index=today_obj.month - 1,
-            key=f"rep_month_{tab_key}",
-        )
-        sel_year = m_col2.number_input(
-            "సంవత్సరం (Year)",
-            min_value=2020,
-            max_value=2035,
-            value=today_obj.year,
-            step=1,
-            key=f"rep_year_{tab_key}",
-        )
-        sel_month_num = int(sel_month_label.split(" - ")[0])
-        monthly_df = filter_by_month_year(full_df, sel_month_num, int(sel_year), "date")
-        if not monthly_df.empty and "balance_amount" in monthly_df.columns:
-            monthly_df["balance_amount"] = monthly_df["balance_amount"].apply(lambda x: max(0.0, to_num(x)))
-        month_tag = f"{sel_month_label.split(' - ')[1]}_{int(sel_year)}"
-        month_title = f"{sel_month_label.split(' - ')[1]} {int(sel_year)}"
-        st.markdown(f"#### 📆 Monthly Report — `{month_title}`")
-        if not monthly_df.empty:
-            drop_cols = [c for c in ["_dt"] if c in monthly_df.columns]
-            st.dataframe(monthly_df.drop(columns=drop_cols), use_container_width=True, hide_index=True)
+    if rep_choice in ("📆 Monthly Report", "📊 Daily & Monthly"):
+        m_sub = df[df["date"].astype(str).str.startswith(sel_ym)].copy()
+        st.markdown(f"**📆 Monthly Report — {sel_ym}**")
+        if not m_sub.empty:
+            m_disp = m_sub.copy()
+            m_disp["date"] = m_disp["date"].apply(format_ddmmyyyy)
+            if "balance_amount" in m_disp.columns:
+                m_disp["balance_amount"] = pd.to_numeric(m_disp["balance_amount"], errors="coerce").fillna(0.0).clip(lower=0.0)
+            st.dataframe(m_disp, use_container_width=True)
         else:
-            st.info(f"{month_title} కు సంబంధించిన ఎంట్రీలు లేవు.")
-        m_summary = _compute_summary(monthly_df, f"Monthly ({month_title})")
-        _render_metrics_ui(m_summary, f"Monthly ({month_title})")
-        render_download_buttons(
-            f"{tab_key}_monthly_{month_tag}",
-            f"{tab_key}_Monthly_Report_{month_tag}",
-            monthly_df,
-            summary_rows=m_summary,
-        )
+            st.caption(f"{sel_ym} నెలకు రికార్డులు లేవు.")
+        m_rows = _summary_rows(m_sub, f"Monthly ({sel_ym})")
+        _show_metrics(m_rows)
+        render_report_downloads(f"{tab_key}_m_{sel_ym}", f"{tab_key}_Monthly_{sel_ym}", m_sub, m_rows)
 
+# -----------------------------------------------------------------------------
+# 5. FETCH LIVE DATA FROM GOOGLE SHEETS
+# -----------------------------------------------------------------------------
+all_res = call_backend({"action": "get_all_data"})
 
-data_bundle = load_all_sheets()
-op_df = data_bundle["op"]
-dr_df = data_bundle["dr"]
-ip_df = data_bundle["ip"]
-dist_df = data_bundle["dist"]
-exp_df = data_bundle["exp"]
-ho_df = data_bundle["handover"]
+if all_res.get("status") == "success":
+    df_op = safe_df(all_res.get("op_sales", []), ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
+    df_dr = safe_df(all_res.get("dr_fees", []), ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
+    df_ip = safe_df(all_res.get("ip_sales", []), ["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "admit_date", "discharge_date", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount", "notes"])
+    df_dist = safe_df(all_res.get("dist_txns", []), ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
+    df_exp = safe_df(all_res.get("expenditures", []), ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
+    df_handover = safe_df(all_res.get("handovers", []), ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
+else:
+    df_op = safe_df([], ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
+    df_dr = safe_df([], ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
+    df_ip = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "admit_date", "discharge_date", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount", "notes"])
+    df_dist = safe_df([], ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
+    df_exp = safe_df([], ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
+    df_handover = safe_df([], ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
 
-# =============================================================================
-# 5. DEPARTMENT SELECTOR (7 TABS)
-# =============================================================================
+df_op = to_num(df_op, ["cash", "phonepe", "total"])
+df_dr = to_num(df_dr, ["cash", "phonepe", "total"])
+df_ip = to_num(df_ip, ["total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount"])
+df_dist = to_num(df_dist, ["stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount"])
+df_exp = to_num(df_exp, ["cash_amount"])
+df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
+
+# -----------------------------------------------------------------------------
+# 6. NAVIGATION — 7 TABS
+# -----------------------------------------------------------------------------
 TABS = [
     "1. OP Sale",
     "2. Dr Fees",
@@ -558,630 +530,487 @@ TABS = [
     "4. Distributor payments",
     "5. Expendature",
     "6. Owner Handover",
-    "7. Monthly Report",
+    "7. Monthly Report"
 ]
 
-selected_tab = st.radio("విభాగాన్ని ఎంచుకోండి :", TABS, horizontal=True, key="dept_radio")
+selected_tab = st.radio(
+    "విభాగాన్ని ఎంచుకోండి :",
+    TABS,
+    horizontal=True
+)
+
 st.divider()
 
 # =============================================================================
-# TAB 1: 1. OP SALE
+# TAB 1: 1. OP Sale
 # =============================================================================
 if selected_tab == "1. OP Sale":
-    st.markdown("## 💊 1. OP Sale (ఔట్ పేషెంట్ మందుల అమ్మకాలు)")
-
+    st.subheader("💊 1. OP Sale (ఔట్ పేషెంట్ మందుల అమ్మకాలు)")
+    
     c1, c2 = st.columns(2)
-    op_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date")
-    op_date_str = fmt_ddmmyyyy(op_date)
-    op_staff = c2.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_LIST, key="op_staff")
-
-    c3, c4 = st.columns(2)
-    op_cash = c3.number_input("Cash (క్యాష్ వసూళ్లు ₹)", min_value=0.0, step=10.0, value=0.0, key="op_cash")
-    op_phonepe = c4.number_input("PhonePe / UPI (ఆన్‌లైన్ వసూళ్లు ₹)", min_value=0.0, step=10.0, value=0.0, key="op_phonepe")
-
+    with c1:
+        op_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
+        op_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="op_cash")
+    with c2:
+        op_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="op_staff")
+        op_phonepe = amount_input("PhonePe / UPI (ఆన్‌లైన్ వసూళ్లు ₹)", key="op_phonepe")
+    
     op_notes = st.text_input("వివరాలు / రిమార్క్స్ (Optional)", placeholder="ఉదా: మార్నింగ్ & ఈవెనింగ్ OP సేల్స్", key="op_notes")
+    op_total = op_cash + op_phonepe
 
-    entry_total = to_num(op_cash) + to_num(op_phonepe)
-    m1, m2, m3 = st.columns(3)
-    m1.metric("ప్రస్తుత Cash", f"₹{to_num(op_cash):,.2f}")
-    m2.metric("ప్రస్తుత PhonePe", f"₹{to_num(op_phonepe):,.2f}")
-    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{entry_total:,.2f}")
+    sel_iso = to_iso_date(op_date)
+    prev_op_today = float(df_op[df_op["date"].astype(str) == sel_iso]["total"].sum()) if not df_op.empty else 0.0
+    updated_op_today = prev_op_today + op_total
 
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 OP Sale సేవ్ చేయండి", use_container_width=True, type="primary", key="save_op"):
-        eid = f"OP-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": op_date_str,
-            "staff_name": op_staff,
-            "cash": to_num(op_cash),
-            "phonepe": to_num(op_phonepe),
-            "total": entry_total,
-            "notes": op_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "op", "row": row})
-        if ok:
-            st.success(f"OP Sale (₹{entry_total:,.2f}) సేవ్ అయింది!")
-            reset_form_keys({"op_cash": 0.0, "op_phonepe": 0.0, "op_notes": ""})
-            refresh_data()
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("ప్రస్తుత Cash", f"₹{op_cash:,.2f}")
+    m2.metric("ప్రస్తుత PhonePe", f"₹{op_phonepe:,.2f}")
+    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{op_total:,.2f}")
+    m4.metric(f"{format_ddmmyyyy(sel_iso)} అప్‌డేట్ టోటల్", f"₹{updated_op_today:,.2f}", delta=f"+₹{op_total:,.2f}" if op_total > 0 else None)
 
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_op"):
-        reset_form_keys({"op_cash": 0.0, "op_phonepe": 0.0, "op_notes": ""})
-        st.rerun()
+    if st.button("💾 OP Sale సేవ్ చేయండి", type="primary", use_container_width=True):
+        if not op_date:
+            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+        elif op_total <= 0:
+            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
+        else:
+            with st.spinner("సేవ్ అవుతోంది..."):
+                res = call_backend({
+                    "action": "add_op_sale",
+                    "date": sel_iso,
+                    "staff_name": op_staff,
+                    "cash": op_cash,
+                    "phonepe": op_phonepe,
+                    "total": op_total,
+                    "notes": op_notes
+                })
+                if res.get("status") == "success":
+                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} తేదీ మొత్తం OP Sale: ₹{updated_op_today:,.2f}")
+                    st.rerun()
+                else:
+                    st.error(res.get("message"))
 
-    st.markdown("### 📜 ఇటీవలి OP Sale ఎంట్రీలు")
-    day_op = filter_by_date_str(op_df, op_date_str, "date")
-    if not day_op.empty:
-        cols = [c for c in ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"] if c in day_op.columns]
-        st.dataframe(day_op[cols], use_container_width=True, hide_index=True)
-    else:
-        st.info(f"{op_date_str} తేదీకి OP Sale ఎంట్రీలు లేవు.")
-
-    render_tab_daily_and_monthly_reports("op", "1. OP Sale", op_df, op_date_str, mode="cash_upi")
-    render_delete_expander("op", op_df)
+    if not df_op.empty:
+        st.markdown("#### 📜 ఇటీవలి OP Sale ఎంట్రీలు")
+        disp_op = df_op.sort_values(by="entry_id", ascending=False).copy()
+        disp_op["date"] = disp_op["date"].apply(format_ddmmyyyy)
+        st.dataframe(disp_op, use_container_width=True)
+        render_delete_section(
+            "OP_Sales", df_op, "entry_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | Cash: ₹{r['cash']:,.0f} | PhonePe: ₹{r['phonepe']:,.0f} | Total: ₹{r['total']:,.0f} ({r['entry_id']})"
+        )
+    render_tab_daily_monthly_reports("op", "1. OP Sale", df_op, op_date, mode="cash_upi")
 
 # =============================================================================
-# TAB 2: 2. DR FEES
+# TAB 2: 2. Dr Fees
 # =============================================================================
 elif selected_tab == "2. Dr Fees":
-    st.markdown("## 👨‍⚕️ 2. Dr Fees (డాక్టర్ కన్సల్టేషన్ ఫీజులు)")
+    st.subheader("🩺 2. Dr Fees (డాక్టర్ కన్సల్టేషన్ ఫీజులు)")
+    
+    c1, c2 = st.columns(2)
+    with c1:
+        dr_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
+        dr_name = st.text_input("డాక్టర్ పేరు (Doctor Name - Optional)", placeholder="ఉదా: Dr. రమేష్ గారు", key="dr_name")
+        dr_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="dr_cash")
+    with c2:
+        dr_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="dr_staff")
+        dr_notes = st.text_input("వివరాలు / OP కౌంట్ (Optional)", placeholder="ఉదా: 25 మంది పేషెంట్లు", key="dr_notes")
+        dr_phonepe = amount_input("PhonePe / UPI (ఆన్‌లైన్ వసూళ్లు ₹)", key="dr_phonepe")
 
-    c1, c2, c3 = st.columns(3)
-    dr_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date")
-    dr_date_str = fmt_ddmmyyyy(dr_date)
-    dr_name = c2.text_input("Doctor Name (డాక్టర్ పేరు)*", placeholder="ఉదా: Dr. Sharma", key="dr_name")
-    dr_staff = c3.selectbox("Staff Name", STAFF_LIST, key="dr_staff")
+    dr_total = dr_cash + dr_phonepe
+    sel_iso = to_iso_date(dr_date)
+    prev_dr_today = float(df_dr[df_dr["date"].astype(str) == sel_iso]["total"].sum()) if not df_dr.empty else 0.0
+    updated_dr_today = prev_dr_today + dr_total
 
-    c4, c5 = st.columns(2)
-    dr_cash = c4.number_input("Cash (క్యాష్ ఫీజు ₹)", min_value=0.0, step=10.0, value=0.0, key="dr_cash")
-    dr_phonepe = c5.number_input("PhonePe / UPI (ఆన్‌లైన్ ఫీజు ₹)", min_value=0.0, step=10.0, value=0.0, key="dr_phonepe")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("ప్రస్తుత Cash", f"₹{dr_cash:,.2f}")
+    m2.metric("ప్రస్తుత PhonePe", f"₹{dr_phonepe:,.2f}")
+    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{dr_total:,.2f}")
+    m4.metric(f"{format_ddmmyyyy(sel_iso)} అప్‌డేట్ టోటల్", f"₹{updated_dr_today:,.2f}", delta=f"+₹{dr_total:,.2f}" if dr_total > 0 else None)
 
-    dr_notes = st.text_input("వివరాలు / రిమార్క్స్ (Optional)", placeholder="OP/IP కన్సల్టేషన్ వివరాలు", key="dr_notes")
+    if st.button("💾 Dr Fees సేవ్ చేయండి", type="primary", use_container_width=True):
+        if not dr_date:
+            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+        elif dr_total <= 0:
+            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
+        else:
+            with st.spinner("సేవ్ అవుతోంది..."):
+                res = call_backend({
+                    "action": "add_dr_fee",
+                    "date": sel_iso,
+                    "staff_name": dr_staff,
+                    "doctor_name": dr_name,
+                    "cash": dr_cash,
+                    "phonepe": dr_phonepe,
+                    "total": dr_total,
+                    "notes": dr_notes
+                })
+                if res.get("status") == "success":
+                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} తేదీ మొత్తం Dr Fees: ₹{updated_dr_today:,.2f}")
+                    st.rerun()
+                else:
+                    st.error(res.get("message"))
 
-    dr_entry_total = to_num(dr_cash) + to_num(dr_phonepe)
-    m1, m2, m3 = st.columns(3)
-    m1.metric("ప్రస్తుత Cash", f"₹{to_num(dr_cash):,.2f}")
-    m2.metric("ప్రస్తుత PhonePe", f"₹{to_num(dr_phonepe):,.2f}")
-    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{dr_entry_total:,.2f}")
-
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 Dr Fees సేవ్ చేయండి", use_container_width=True, type="primary", key="save_dr"):
-        eid = f"DR-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": dr_date_str,
-            "staff_name": dr_staff,
-            "doctor_name": dr_name.strip(),
-            "cash": to_num(dr_cash),
-            "phonepe": to_num(dr_phonepe),
-            "total": dr_entry_total,
-            "notes": dr_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "dr", "row": row})
-        if ok:
-            st.success(f"Dr Fees (₹{dr_entry_total:,.2f}) సేవ్ అయింది!")
-            reset_form_keys({"dr_name": "", "dr_cash": 0.0, "dr_phonepe": 0.0, "dr_notes": ""})
-            refresh_data()
-
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_dr"):
-        reset_form_keys({"dr_name": "", "dr_cash": 0.0, "dr_phonepe": 0.0, "dr_notes": ""})
-        st.rerun()
-
-    st.markdown("### 📜 ఇటీవలి Dr Fees ఎంట్రీలు")
-    day_dr = filter_by_date_str(dr_df, dr_date_str, "date")
-    if not day_dr.empty:
-        cols = [
-            c
-            for c in ["entry_id", "date", "doctor_name", "staff_name", "cash", "phonepe", "total", "notes"]
-            if c in day_dr.columns
-        ]
-        st.dataframe(day_dr[cols], use_container_width=True, hide_index=True)
-    else:
-        st.info(f"{dr_date_str} తేదీకి Dr Fees ఎంట్రీలు లేవు.")
-
-    render_tab_daily_and_monthly_reports("dr", "2. Dr Fees", dr_df, dr_date_str, mode="cash_upi")
-    render_delete_expander("dr", dr_df)
+    if not df_dr.empty:
+        st.markdown("#### 📜 ఇటీవలి Dr Fees ఎంట్రీలు")
+        disp_dr = df_dr.sort_values(by="entry_id", ascending=False).copy()
+        disp_dr["date"] = disp_dr["date"].apply(format_ddmmyyyy)
+        st.dataframe(disp_dr, use_container_width=True)
+        render_delete_section(
+            "Dr_Fees", df_dr, "entry_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | {r.get('doctor_name','Dr')} | Cash: ₹{r['cash']:,.0f} | PhonePe: ₹{r['phonepe']:,.0f} ({r['entry_id']})"
+        )
+    render_tab_daily_monthly_reports("dr", "2. Dr Fees", df_dr, dr_date, mode="cash_upi")
 
 # =============================================================================
-# TAB 3: 3. IP SALE (PATIENT BILLS & BALANCE HISTORY)
+# TAB 3: 3. IP Sale (PATIENT DROPDOWN + FULL IP HISTORY SHIFTED HERE)
 # =============================================================================
 elif selected_tab == "3. IP Sale":
-    st.markdown("## 🏥 3. IP Sale (ఇన్‌పేషెంట్ బిల్లులు & పేమెంట్స్)")
+    st.subheader("🛏️ 3. IP Sale (ఇన్-పేషెంట్ బిల్లులు, హిస్టరీ & పేమెంట్స్)")
+
+    patient_records = {}
+    if not df_ip.empty:
+        for _, r in df_ip.iterrows():
+            p_id = str(r.get("ip_num", "")).strip()
+            p_name = str(r.get("patient_name", "")).strip()
+            if p_id or p_name:
+                key_label = f"{p_id} — {p_name}" if p_id else p_name
+                if key_label not in patient_records:
+                    patient_records[key_label] = {
+                        "patient_name": p_name,
+                        "ip_num": p_id,
+                        "room_num": str(r.get("room_num", "")).strip(),
+                        "admit_date": str(r.get("admit_date", "")).strip()
+                    }
+
+    patient_options = ["➕ కొత్త పేషెంట్ (New Patient Entry)"] + sorted(list(patient_records.keys()))
+    selected_patient_opt = st.selectbox("పేషెంట్ ఎంచుకోండి (Select Existing Patient or Add New):", patient_options, key="ip_pat_select")
+    is_existing_pat = selected_patient_opt != "➕ కొత్త పేషెంట్ (New Patient Entry)"
+
+    prev_pat_bill = 0.0
+    prev_pat_paid = 0.0
+    prev_pat_bal = 0.0
+    if is_existing_pat:
+        sel_info = patient_records[selected_patient_opt]
+        pat_hist = df_ip[
+            (df_ip["ip_num"].astype(str).str.strip() == sel_info["ip_num"]) &
+            (df_ip["patient_name"].astype(str).str.strip() == sel_info["patient_name"])
+        ].sort_values(by="entry_id", ascending=False).copy()
+        prev_pat_bill = float(pat_hist["total_amount"].sum())
+        prev_pat_paid = float(pat_hist["total_paid"].sum())
+        prev_pat_bal = max(0.0, prev_pat_bill - prev_pat_paid)
+
+        st.markdown(f"#### 📂 పేషెంట్ పూర్తి హిస్టరీ: **{sel_info['patient_name']}** (IP No: `{sel_info['ip_num']}` | Room: `{sel_info['room_num']}`)")
+        h1, h2, h3 = st.columns(3)
+        h1.metric("ఇప్పటివరకు మొత్తం బిల్లు", f"₹{prev_pat_bill:,.2f}")
+        h2.metric("ఇప్పటివరకు కట్టిన మొత్తం", f"₹{prev_pat_paid:,.2f}")
+        h3.metric("ఇప్పటివరకు ఉన్న బ్యాలెన్స్", f"₹{prev_pat_bal:,.2f}")
+
+        disp_hist = pat_hist.copy()
+        disp_hist["date"] = disp_hist["date"].apply(format_ddmmyyyy)
+        disp_hist["admit_date"] = disp_hist["admit_date"].apply(format_ddmmyyyy)
+        disp_hist["discharge_date"] = disp_hist["discharge_date"].apply(format_ddmmyyyy)
+        st.dataframe(disp_hist, use_container_width=True)
+        st.divider()
 
     c1, c2, c3 = st.columns(3)
-    ip_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_date")
-    ip_date_str = fmt_ddmmyyyy(ip_date)
-    ip_staff = c2.selectbox("Staff Name", STAFF_LIST, key="ip_staff")
-    patient_name = c3.text_input("Patient Name (పేషెంట్ పేరు)*", placeholder="ఉదా: k", key="ip_patient")
+    with c1:
+        ip_entry_date = st.date_input("పేమెంట్ / ఎంట్రీ తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_entry_date", on_change=reset_form_keys, args=(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid"],))
+        if is_existing_pat:
+            patient_name = st.text_input("Patient Name (పేషెంట్ పేరు)*", value=patient_records[selected_patient_opt]["patient_name"], key="ip_p_name_ex")
+            ip_num = st.text_input("IP Number (IP నంబర్)*", value=patient_records[selected_patient_opt]["ip_num"], key="ip_num_ex")
+        else:
+            patient_name = st.text_input("Patient Name (పేషెంట్ పేరు)*", placeholder="ఉదా: K. వెంకటేశ్వరరావు", key="ip_p_name_new")
+            ip_num = st.text_input("IP Number (IP నంబర్)*", placeholder="ఉదా: IP-2026-104", key="ip_num_new")
 
-    c4, c5, c6 = st.columns(3)
-    ip_num = c4.text_input("IP Number (IP నంబర్)*", placeholder="ఉదా: 103", key="ip_num")
-    room_num = c5.text_input("Room / Ward No", placeholder="ఉదా: 1", key="ip_room")
-    admit_date = c6.date_input("Admit Date (చేరిన తేదీ)*", value=date.today(), format="DD/MM/YYYY", key="ip_admit")
+    with c2:
+        ip_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="ip_staff")
+        if is_existing_pat:
+            room_num = st.text_input("Room Number (రూమ్ నంబర్)", value=patient_records[selected_patient_opt]["room_num"], key="ip_room_ex")
+            try:
+                adm_default = datetime.strptime(patient_records[selected_patient_opt]["admit_date"], "%Y-%m-%d").date()
+            except Exception:
+                adm_default = date.today()
+            admit_date = st.date_input("Admit Date (చేరిన తేదీ - DD/MM/YYYY)", value=adm_default, format="DD/MM/YYYY", key="admit_date_ex")
+        else:
+            room_num = st.text_input("Room Number (రూమ్ నంబర్)", placeholder="ఉదా: Room 206", key="ip_room_new")
+            admit_date = st.date_input("Admit Date (చేరిన తేదీ - DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="admit_date_new")
 
-    c7, c8 = st.columns(2)
-    status_opt = c7.selectbox("Status", ["Admitted", "Discharged"], key="ip_status")
-    discharge_str = "Admitted" if status_opt == "Admitted" else fmt_ddmmyyyy(
-        c8.date_input("Discharge Date", value=date.today(), format="DD/MM/YYYY", key="ip_discharge")
-    )
+    with c3:
+        has_discharged = st.checkbox("డిశ్చార్జ్ అయ్యారా? (Discharged?)", value=False, key="has_discharged")
+        if has_discharged:
+            d_obj = st.date_input("Discharge Date (డిశ్చార్జ్ తేదీ - DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="discharge_date")
+            discharge_date = to_iso_date(d_obj)
+        else:
+            discharge_date = "Admitted"
+        ip_notes = st.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: మందుల బిల్లు / అడ్వాన్స్ పేమెంట్", key="ip_notes")
 
-    st.markdown("### 💳 Payments వివరాలు (Cash & PhonePe)")
+    st.markdown("#### 💳 Payments వివరాలు (Cash & PhonePe)")
     p1, p2, p3 = st.columns(3)
-    bill_amt = p1.number_input("ఈ బిల్లు మొత్తం (Bill Amount ₹)", min_value=0.0, step=100.0, value=0.0, key="ip_bill")
-    cash_paid = p2.number_input("Paid — Cash (కట్టిన క్యాష్ ₹)", min_value=0.0, step=100.0, value=0.0, key="ip_cash")
-    phonepe_paid = p3.number_input("Paid — PhonePe (కట్టిన PhonePe ₹)", min_value=0.0, step=100.0, value=0.0, key="ip_phonepe")
+    with p1:
+        ip_total_bill = amount_input("ఈ బిల్లు మొత్తం (Bill Amount ₹)", key="ip_total_bill")
+    with p2:
+        ip_cash_paid = amount_input("Paid — Cash (కట్టిన క్యాష్ ₹)", key="ip_cash_paid")
+    with p3:
+        ip_phonepe_paid = amount_input("Paid — PhonePe (కట్టిన PhonePe ₹)", key="ip_phonepe_paid")
 
-    ip_notes = st.text_input("వివరాలు / రిమార్క్స్ (Optional)", key="ip_notes")
+    ip_total_paid = ip_cash_paid + ip_phonepe_paid
+    ip_balance = max(0.0, ip_total_bill - ip_total_paid)
+    new_overall_pat_bal = max(0.0, prev_pat_bal + ip_balance)
 
-    this_paid = to_num(cash_paid) + to_num(phonepe_paid)
-    this_entry_bal = max(0.0, to_num(bill_amt) - this_paid)
+    if ip_total_paid > ip_total_bill and ip_total_bill > 0:
+        st.caption("ℹ️ కట్టిన మొత్తం బిల్లు కంటే ఎక్కువగా ఉన్నప్పటికీ బ్యాలెన్స్ ₹0.00 గా చూపబడుతోంది.")
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("ఈ బిల్లు మొత్తం", f"₹{to_num(bill_amt):,.2f}")
-    m2.metric("ఈసారి కట్టినది (Paid)", f"₹{this_paid:,.2f}", delta=f"Cash: ₹{to_num(cash_paid):,.0f} | UPI: ₹{to_num(phonepe_paid):,.0f}")
-    m3.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{this_entry_bal:,.2f}")
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("ఈ బిల్లు మొత్తం", f"₹{ip_total_bill:,.2f}")
+    k2.metric("ఈసారి కట్టినది (Paid)", f"₹{ip_total_paid:,.2f}", delta=f"Cash: ₹{ip_cash_paid:,.0f} | UPI: ₹{ip_phonepe_paid:,.0f}")
+    k3.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{ip_balance:,.2f}")
+    k4.metric("పేషెంట్ మొత్తం అప్‌డేట్ బ్యాలెన్స్", f"₹{new_overall_pat_bal:,.2f}")
 
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 IP Sale ఎంట్రీ సేవ్ చేయండి", use_container_width=True, type="primary", key="save_ip"):
-        eid = f"IP-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": ip_date_str,
-            "staff_name": ip_staff,
-            "patient_name": patient_name.strip(),
-            "ip_num": ip_num.strip(),
-            "room_num": room_num.strip(),
-            "admit_date": fmt_ddmmyyyy(admit_date),
-            "discharge_date": discharge_str,
-            "total_amount": to_num(bill_amt),
-            "cash_paid": to_num(cash_paid),
-            "phonepe_paid": to_num(phonepe_paid),
-            "total_paid": this_paid,
-            "balance_amount": this_entry_bal,
-            "notes": ip_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "ip", "row": row})
-        if ok:
-            st.success(f"IP Sale ఎంట్రీ సేవ్ అయింది! (Paid: ₹{this_paid:,.2f} | Balance: ₹{this_entry_bal:,.2f})")
-            reset_form_keys(
-                {
-                    "ip_patient": "",
-                    "ip_num": "",
-                    "ip_room": "",
-                    "ip_bill": 0.0,
-                    "ip_cash": 0.0,
-                    "ip_phonepe": 0.0,
-                    "ip_notes": "",
-                }
-            )
-            refresh_data()
+    if st.button("💾 IP Sale ఎంట్రీ సేవ్ చేయండి", type="primary", use_container_width=True):
+        if not ip_entry_date:
+            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+        elif not patient_name.strip() or not ip_num.strip():
+            st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
+        elif False:
+            pass
+        else:
+            with st.spinner("IP Sale సేవ్ అవుతోంది..."):
+                res = call_backend({
+                    "action": "add_ip_sale",
+                    "date": to_iso_date(ip_entry_date),
+                    "staff_name": ip_staff,
+                    "patient_name": patient_name.strip(),
+                    "ip_num": ip_num.strip(),
+                    "room_num": room_num.strip(),
+                    "admit_date": to_iso_date(admit_date),
+                    "discharge_date": discharge_date,
+                    "total_amount": ip_total_bill,
+                    "cash_paid": ip_cash_paid,
+                    "phonepe_paid": ip_phonepe_paid,
+                    "total_paid": ip_total_paid,
+                    "balance_amount": ip_balance,
+                    "notes": ip_notes
+                })
+                if res.get("status") == "success":
+                    st.success(f"✅ IP Sale సేవ్ అయింది! {patient_name} అప్‌డేట్ బ్యాలెన్స్: ₹{new_overall_pat_bal:,.2f}")
+                    st.rerun()
+                else:
+                    st.error(res.get("message"))
 
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_ip"):
-        reset_form_keys(
-            {
-                "ip_patient": "",
-                "ip_num": "",
-                "ip_room": "",
-                "ip_bill": 0.0,
-                "ip_cash": 0.0,
-                "ip_phonepe": 0.0,
-                "ip_notes": "",
-            }
+    if not df_ip.empty:
+        st.markdown("#### 📋 అన్ని IP పేషెంట్ల బిల్లు & బ్యాలెన్స్ హిస్టరీ")
+        disp_ip = df_ip.sort_values(by="entry_id", ascending=False).copy()
+        disp_ip["date"] = disp_ip["date"].apply(format_ddmmyyyy)
+        disp_ip["admit_date"] = disp_ip["admit_date"].apply(format_ddmmyyyy)
+        disp_ip["discharge_date"] = disp_ip["discharge_date"].apply(format_ddmmyyyy)
+        disp_ip["balance_amount"] = disp_ip["balance_amount"].apply(lambda x: max(0.0, float(x)))
+        st.dataframe(disp_ip, use_container_width=True)
+        render_delete_section(
+            "IP_Sales", df_ip, "entry_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['patient_name']} ({r['ip_num']}) | Paid: ₹{r['total_paid']:,.0f} ({r['entry_id']})"
         )
-        st.rerun()
-
-    st.markdown("### 📋 అన్ని IP పేషెంట్ల బిల్లులు & బ్యాలెన్స్ హిస్టరీ")
-    if not ip_df.empty:
-        hist_df = ip_df.copy()
-        if "balance_amount" in hist_df.columns:
-            hist_df["balance_amount"] = hist_df["balance_amount"].apply(lambda x: max(0.0, to_num(x)))
-        cols = [
-            c
-            for c in [
-                "entry_id",
-                "date",
-                "staff_name",
-                "patient_name",
-                "ip_num",
-                "room_num",
-                "admit_date",
-                "discharge_date",
-                "total_amount",
-                "cash_paid",
-                "phonepe_paid",
-                "total_paid",
-                "balance_amount",
-                "notes",
-            ]
-            if c in hist_df.columns
-        ]
-        st.dataframe(hist_df[cols], use_container_width=True, hide_index=True)
-    else:
-        st.info("ఇంకా IP Sale రికార్డులు లేవు.")
-
-    render_tab_daily_and_monthly_reports("ip", "3. IP Sale", ip_df, ip_date_str, mode="ip")
-    render_delete_expander("ip", ip_df)
+    render_tab_daily_monthly_reports("ip", "3. IP Sale", df_ip, ip_entry_date, mode="ip")
 
 # =============================================================================
-# TAB 4: 4. DISTRIBUTOR PAYMENTS
+# TAB 4: 4. Distributor payments (FULL DISTRIBUTOR HISTORY SHIFTED HERE)
 # =============================================================================
 elif selected_tab == "4. Distributor payments":
-    st.markdown("## 📦 4. Distributor Payments (డిస్ట్రిబ్యూటర్ బిల్లులు & చెల్లింపులు)")
+    st.subheader("🚚 4. Distributor payments (స్టాక్ బిల్లులు, హిస్టరీ & చెల్లింపులు)")
+
+    if "custom_distributors" not in st.session_state:
+        st.session_state["custom_distributors"] = []
+
+    sheet_dists = sorted(df_dist["distributor_name"].dropna().astype(str).unique().tolist()) if not df_dist.empty else []
+    all_dists = sorted(list(set([d.strip().upper() for d in (sheet_dists + st.session_state["custom_distributors"]) if d.strip()])))
+
+    with st.expander("➕ కొత్త Distributor Name యాడ్ చేయండి (Add New Distributor)", expanded=False):
+        nc1, nc2 = st.columns([3, 1])
+        with nc1:
+            new_dist_input = st.text_input("కొత్త డిస్ట్రిబ్యూటర్ పేరు టైప్ చేయండి", placeholder="ఉదా: SRI BALAJI PHARMA DISTRIBUTORS", key="new_dist_box")
+        with nc2:
+            st.write("")
+            st.write("")
+            if st.button("➕ పేరు యాడ్ చేయండి", use_container_width=True):
+                clean_name = new_dist_input.strip().upper()
+                if clean_name:
+                    if clean_name not in st.session_state["custom_distributors"]:
+                        st.session_state["custom_distributors"].append(clean_name)
+                    st.success(f"'{clean_name}' జాబితాలో చేర్చబడింది! కింద డ్రాప్‌డౌన్‌లో ఎంచుకోండి.")
+                else:
+                    st.warning("దయచేసి పేరు టైప్ చేయండి.")
+
+    dist_options = ["+ కొత్త డిస్ట్రిబ్యూటర్ టైప్ చేయండి"] + all_dists
+    selected_dist = st.selectbox("Distributor Name ఎంచుకోండి*", dist_options, index=1 if len(all_dists) > 0 else 0, key="dist_select_box")
+
+    if selected_dist == "+ కొత్త డిస్ట్రిబ్యూటర్ టైప్ చేయండి":
+        dist_name = st.text_input("డిస్ట్రిబ్యూటర్ పేరు*", placeholder="ఉదా: APOLLO PHARMA", key="new_dist_inline").strip().upper()
+    else:
+        dist_name = selected_dist
+
+    prev_dist_stock = 0.0
+    prev_dist_paid = 0.0
+    prev_dist_bal = 0.0
+    if dist_name and not df_dist.empty:
+        d_hist = df_dist[df_dist["distributor_name"].astype(str).str.upper() == dist_name].sort_values(by="txn_id", ascending=False).copy()
+        if not d_hist.empty:
+            prev_dist_stock = float(d_hist["stock_amount"].sum())
+            prev_dist_paid = float(d_hist["total_paid"].sum())
+            prev_dist_bal = max(0.0, prev_dist_stock - prev_dist_paid)
+
+            st.markdown(f"#### 📂 **{dist_name}** — పూర్తి ఖాతా & లావాదేవీల హిస్టరీ")
+            dh1, dh2, dh3 = st.columns(3)
+            dh1.metric("ఇప్పటివరకు మొత్తం స్టాక్", f"₹{prev_dist_stock:,.2f}")
+            dh2.metric("ఇప్పటివరకు కట్టినది", f"₹{prev_dist_paid:,.2f}")
+            dh3.metric("ఇప్పటివరకు మిగిలిన బాకీ", f"₹{prev_dist_bal:,.2f}")
+
+            disp_d_hist = d_hist.copy()
+            disp_d_hist["date"] = disp_d_hist["date"].apply(format_ddmmyyyy)
+            disp_d_hist["balance_amount"] = disp_d_hist["balance_amount"].apply(lambda x: max(0.0, float(x)))
+            st.dataframe(disp_d_hist, use_container_width=True)
+            st.divider()
 
     c1, c2, c3 = st.columns(3)
-    d_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date")
-    d_date_str = fmt_ddmmyyyy(d_date)
-    d_staff = c2.selectbox("Staff Name", STAFF_LIST, key="d_staff")
-    dist_name = c3.text_input("Distributor Name (డిస్ట్రిబ్యూటర్ పేరు)*", placeholder="ఉదా: Sri Sai Pharma", key="d_name")
+    with c1:
+        d_date = st.date_input("పేమెంట్ / బిల్లు తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
+        d_staff = st.selectbox("Staff Name", STAFF_NAMES, key="d_staff")
+    with c2:
+        bill_no = st.text_input("ఇన్‌వాయిస్ / బిల్ నంబర్", placeholder="INV-2045", key="d_bill")
+        stock_amt = amount_input("Stock Amount (కొన్న స్టాక్ బిల్లు మొత్తం ₹)", key="d_stock")
+        d_notes = st.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: కొత్త స్టాక్ / పాత బాకీ చెల్లింపు", key="d_notes")
+    with c3:
+        paid_cash = amount_input("Paid Amount — Cash (క్యాష్ చెల్లింపు ₹)", key="d_cash")
+        paid_phonepe = amount_input("Paid Amount — PhonePe (ఆన్‌లైన్ చెల్లింపు ₹)", key="d_phonepe")
 
-    c4, c5, c6 = st.columns(3)
-    inv_num = c4.text_input("Invoice / Bill No", placeholder="ఉదా: INV-402", key="d_inv")
-    d_bill = c5.number_input("Bill / Purchase Amount (₹)", min_value=0.0, step=100.0, value=0.0, key="d_bill")
-    d_notes = c6.text_input("వివరాలు / రిమార్క్స్", key="d_notes")
+    total_paid_now = paid_cash + paid_phonepe
+    bal_now = max(0.0, stock_amt - total_paid_now)
+    updated_dist_bal = max(0.0, prev_dist_bal + bal_now)
 
-    p1, p2 = st.columns(2)
-    d_cash = p1.number_input("Paid — Cash (₹)", min_value=0.0, step=100.0, value=0.0, key="d_cash")
-    d_phonepe = p2.number_input("Paid — PhonePe / Bank (₹)", min_value=0.0, step=100.0, value=0.0, key="d_phonepe")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Stock Amount", f"₹{stock_amt:,.2f}")
+    m2.metric("Paid Amount (Cash + UPI)", f"₹{total_paid_now:,.2f}")
+    m3.metric("ఈ బిల్లు బ్యాలెన్స్", f"₹{bal_now:,.2f}")
+    m4.metric(f"{dist_name or 'Distributor'} అప్‌డేట్ బ్యాలెన్స్", f"₹{updated_dist_bal:,.2f}")
 
-    d_paid_now = to_num(d_cash) + to_num(d_phonepe)
-    d_bal_now = max(0.0, to_num(d_bill) - d_paid_now)
+    if st.button("💾 Distributor Payment సేవ్ చేయండి", type="primary", use_container_width=True):
+        if not d_date:
+            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+        elif not dist_name:
+            st.warning("దయచేసి Distributor Name ఎంటర్ చేయండి!")
+        elif stock_amt <= 0 and total_paid_now <= 0:
+            st.warning("దయచేసి Stock Amount లేదా Paid Amount ఎంటర్ చేయండి!")
+        else:
+            if dist_name not in st.session_state["custom_distributors"]:
+                st.session_state["custom_distributors"].append(dist_name)
+            with st.spinner("సేవ్ అవుతోంది..."):
+                res = call_backend({
+                    "action": "add_dist_txn",
+                    "date": to_iso_date(d_date),
+                    "staff_name": d_staff,
+                    "distributor_name": dist_name,
+                    "bill_no": bill_no,
+                    "txn_type": "Stock & Payment",
+                    "stock_amount": stock_amt,
+                    "paid_cash": paid_cash,
+                    "paid_phonepe": paid_phonepe,
+                    "total_paid": total_paid_now,
+                    "balance_amount": bal_now,
+                    "notes": d_notes
+                })
+                if res.get("status") == "success":
+                    st.success(f"✅ సేవ్ అయింది! {dist_name} తాజా బ్యాలెన్స్: ₹{updated_dist_bal:,.2f}")
+                    st.rerun()
+                else:
+                    st.error(res.get("message"))
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("ఈసారి చెల్లింపు (Paid)", f"₹{d_paid_now:,.2f}")
-    m2.metric("ఈ బిల్లు మొత్తం", f"₹{to_num(d_bill):,.2f}")
-    m3.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{d_bal_now:,.2f}")
-
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 Distributor Payment సేవ్ చేయండి", use_container_width=True, type="primary", key="save_dist"):
-        eid = f"DST-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": d_date_str,
-            "staff_name": d_staff,
-            "distributor_name": dist_name.strip(),
-            "invoice_no": inv_num.strip(),
-            "bill_amount": to_num(d_bill),
-            "cash_paid": to_num(d_cash),
-            "phonepe_paid": to_num(d_phonepe),
-            "total_paid": d_paid_now,
-            "balance_amount": d_bal_now,
-            "notes": d_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "dist", "row": row})
-        if ok:
-            st.success(f"Distributor Payment (₹{d_paid_now:,.2f}) సేవ్ అయింది!")
-            reset_form_keys(
-                {
-                    "d_name": "",
-                    "d_inv": "",
-                    "d_bill": 0.0,
-                    "d_cash": 0.0,
-                    "d_phonepe": 0.0,
-                    "d_notes": "",
-                }
-            )
-            refresh_data()
-
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_dist"):
-        reset_form_keys(
-            {
-                "d_name": "",
-                "d_inv": "",
-                "d_bill": 0.0,
-                "d_cash": 0.0,
-                "d_phonepe": 0.0,
-                "d_notes": "",
-            }
-        )
-        st.rerun()
-
-    st.markdown("### 📋 Distributor Payments హిస్టరీ")
-    if not dist_df.empty:
-        ddf = dist_df.copy()
-        if "balance_amount" in ddf.columns:
-            ddf["balance_amount"] = ddf["balance_amount"].apply(lambda x: max(0.0, to_num(x)))
-        cols = [
-            c
-            for c in [
-                "entry_id",
-                "date",
-                "distributor_name",
-                "invoice_no",
-                "staff_name",
-                "bill_amount",
-                "cash_paid",
-                "phonepe_paid",
-                "total_paid",
-                "balance_amount",
-                "notes",
-            ]
-            if c in ddf.columns
-        ]
-        st.dataframe(ddf[cols], use_container_width=True, hide_index=True)
+    st.divider()
+    st.subheader("📋 డిస్ట్రిబ్యూటర్ల వారీగా మొత్తం బ్యాలెన్స్ సారాంశం & అన్ని ట్రాన్సాక్షన్స్")
+    if df_dist.empty:
+        st.info("ఇంకా డిస్ట్రిబ్యూటర్ ఎంట్రీలు నమోదు కాలేదు.")
     else:
-        st.info("ఇంకా Distributor ఎంట్రీలు లేవు.")
+        summary_df = df_dist.groupby("distributor_name", as_index=False).agg(
+            Stock_Amount=("stock_amount", "sum"),
+            Paid_Cash=("paid_cash", "sum"),
+            Paid_PhonePe=("paid_phonepe", "sum"),
+            Paid_Amount=("total_paid", "sum")
+        )
+        summary_df["Balance_Amount"] = (summary_df["Stock_Amount"] - summary_df["Paid_Amount"]).clip(lower=0.0)
+        
+        k1, k2, k3 = st.columns(3)
+        k1.metric("మొత్తం Stock Amount", f"₹{summary_df['Stock_Amount'].sum():,.2f}")
+        k2.metric("మొత్తం Paid Amount", f"₹{summary_df['Paid_Amount'].sum():,.2f}")
+        k3.metric("మొత్తం Balance Amount", f"₹{summary_df['Balance_Amount'].sum():,.2f}")
 
-    render_tab_daily_and_monthly_reports("dist", "4. Distributor Payments", dist_df, d_date_str, mode="dist")
-    render_delete_expander("dist", dist_df)
+        st.dataframe(summary_df.rename(columns={
+            "distributor_name": "Distributor Name",
+            "Stock_Amount": "Stock Amount (₹)",
+            "Paid_Cash": "Paid Cash (₹)",
+            "Paid_PhonePe": "Paid PhonePe (₹)",
+            "Paid_Amount": "Total Paid (₹)",
+            "Balance_Amount": "Balance Amount (₹)"
+        }), use_container_width=True)
+
+        st.markdown("#### 📜 అన్ని డిస్ట్రిబ్యూటర్ లావాదేవీల హిస్టరీ")
+        all_d_disp = df_dist.sort_values(by="txn_id", ascending=False).copy()
+        all_d_disp["date"] = all_d_disp["date"].apply(format_ddmmyyyy)
+        all_d_disp["balance_amount"] = all_d_disp["balance_amount"].apply(lambda x: max(0.0, float(x)))
+        st.dataframe(all_d_disp, use_container_width=True)
+
+        render_delete_section(
+            "Distributor_Ledger", df_dist, "txn_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['distributor_name']} | Stock: ₹{r['stock_amount']:,.0f} | Paid: ₹{r['total_paid']:,.0f} ({r['txn_id']})"
+        )
+    render_tab_daily_monthly_reports("dist", "4. Distributor Payments", df_dist, d_date, mode="dist")
 
 # =============================================================================
-# TAB 5: 5. EXPENDITURE
+# TAB 5: 5. Expendature (ONLY CASH TRANSACTIONS — NO PHONEPE)
 # =============================================================================
 elif selected_tab == "5. Expendature":
-    st.markdown("## 💸 5. Expenditure (రోజువారీ ఖర్చులు — Cash)")
-
-    c1, c2, c3 = st.columns(3)
-    e_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="e_date")
-    e_date_str = fmt_ddmmyyyy(e_date)
-    e_staff = c2.selectbox("Staff Name", STAFF_LIST, key="e_staff")
-    e_cat = c3.selectbox("ఖర్చు విభాగం (Category)", EXPENSE_CATEGORIES, key="e_cat")
-
-    c4, c5 = st.columns(2)
-    e_amt = c4.number_input("ఖర్చు మొత్తం (Cash ₹)", min_value=0.0, step=10.0, value=0.0, key="e_amt")
-    e_notes = c5.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: కరెంట్ బిల్లు / టీ ఖర్చు", key="e_notes")
-
-    m1, m2 = st.columns(2)
-    m1.metric("ఈ ఖర్చు మొత్తం", f"₹{to_num(e_amt):,.2f}")
-    m2.metric("విభాగం", e_cat)
-
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 Expenditure సేవ్ చేయండి", use_container_width=True, type="primary", key="save_exp"):
-        eid = f"EXP-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": e_date_str,
-            "staff_name": e_staff,
-            "category": e_cat,
-            "amount": to_num(e_amt),
-            "notes": e_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "exp", "row": row})
-        if ok:
-            st.success(f"Expenditure (₹{to_num(e_amt):,.2f}) సేవ్ అయింది!")
-            reset_form_keys({"e_amt": 0.0, "e_notes": ""})
-            refresh_data()
-
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_exp"):
-        reset_form_keys({"e_amt": 0.0, "e_notes": ""})
-        st.rerun()
-
-    st.markdown("### 📜 ఇటీవలి Expenditure ఎంట్రీలు")
-    day_exp = filter_by_date_str(exp_df, e_date_str, "date")
-    if not day_exp.empty:
-        cols = [c for c in ["entry_id", "date", "category", "staff_name", "amount", "notes"] if c in day_exp.columns]
-        st.dataframe(day_exp[cols], use_container_width=True, hide_index=True)
-    else:
-        st.info(f"{e_date_str} తేదీకి Expenditure ఎంట్రీలు లేవు.")
-
-    render_tab_daily_and_monthly_reports("exp", "5. Expenditure", exp_df, e_date_str, mode="exp")
-    render_delete_expander("exp", exp_df)
-
-# =============================================================================
-# TAB 6: 6. OWNER HANDOVER (DAILY CASH TALLY, WHATSAPP REPORT & DOWNLOADS)
-# =============================================================================
-elif selected_tab == "6. Owner Handover":
-    st.markdown("## 🤝 6. Owner Handover (రోజువారీ క్యాష్ లెక్క & హ్యాండోవర్)")
+    st.subheader("💸 5. Expendature (రోజువారీ ఖర్చులు — Only Cash)")
+    st.info("ℹ️ గమనిక: ఈ విభాగంలో కేవలం **Cash** ద్వారా చేసిన ఖర్చులు మాత్రమే నమోదు చేయబడతాయి.")
 
     c1, c2 = st.columns(2)
-    h_date = c1.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="h_date")
-    h_date_str = fmt_ddmmyyyy(h_date)
-    h_staff = c2.selectbox("Handover By (Staff)", STAFF_LIST, key="h_staff")
+    with c1:
+        exp_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
+        exp_category = st.selectbox("ఖర్చు రకం (Category)", [
+            "టీ / టిఫిన్ / భోజనం",
+            "కవర్లు / స్టేషనరీ / ప్రింటింగ్",
+            "క్లీనింగ్ / మెయింటెనెన్స్",
+            "ఆటో / రవాణా ఖర్చులు",
+            "కరెంట్ / ఇంటర్నెట్ బిల్లు",
+            "స్టాఫ్ అడ్వాన్స్ / ఇతర ఖర్చులు"
+        ])
+    with c2:
+        exp_staff = st.selectbox("Staff Name", STAFF_NAMES, key="exp_staff")
+        exp_cash_amt = amount_input("Cash Expenditure Amount (క్యాష్ ఖర్చు మొత్తం ₹)*", key="exp_cash_amt")
 
-    def sum_for_date(df, col_name):
-        sub = filter_by_date_str(df, h_date_str, "date")
-        if sub.empty or col_name not in sub.columns:
-            return 0.0
-        return sub[col_name].apply(to_num).sum()
+    exp_notes = st.text_input("ఖర్చు వివరాలు (Description)*", placeholder="ఉదా: ఉదయం స్టాఫ్ టీ & టిఫిన్ ఖర్చు", key="exp_notes")
 
-    op_c = sum_for_date(op_df, "cash")
-    op_u = sum_for_date(op_df, "phonepe")
-    dr_c = sum_for_date(dr_df, "cash")
-    dr_u = sum_for_date(dr_df, "phonepe")
-    ip_c = sum_for_date(ip_df, "cash_paid")
-    ip_u = sum_for_date(ip_df, "phonepe_paid")
-    dist_c = sum_for_date(dist_df, "cash_paid")
-    dist_u = sum_for_date(dist_df, "phonepe_paid")
-    exp_c = sum_for_date(exp_df, "amount")
+    sel_iso = to_iso_date(exp_date)
+    prev_exp_today = float(df_exp[df_exp["date"].astype(str) == sel_iso]["cash_amount"].sum()) if not df_exp.empty else 0.0
+    updated_exp_today = prev_exp_today + exp_cash_amt
 
-    total_cash_in = op_c + dr_c + ip_c
-    total_upi_in = op_u + dr_u + ip_u
-    expected_cash = max(0.0, total_cash_in - dist_c - exp_c)
+    e1, e2 = st.columns(2)
+    e1.metric("ఈ ఎంట్రీ Cash ఖర్చు", f"₹{exp_cash_amt:,.2f}")
+    e2.metric(f"{format_ddmmyyyy(sel_iso)} మొత్తం అప్‌డేట్ ఖర్చు", f"₹{updated_exp_today:,.2f}", delta=f"+₹{exp_cash_amt:,.2f}" if exp_cash_amt > 0 else None)
 
-    r1, r2, r3, r4 = st.columns(4)
-    r1.metric("Total Cash In (OP+Dr+IP)", f"₹{total_cash_in:,.2f}")
-    r2.metric("Total PhonePe In", f"₹{total_upi_in:,.2f}")
-    r3.metric("Cash Out (Dist + Exp)", f"₹{(dist_c + exp_c):,.2f}")
-    r4.metric("Expected Cash in Hand", f"₹{expected_cash:,.2f}")
-
-    h1, h2, h3 = st.columns(3)
-    actual_cash = h1.number_input("Actual Cash Counted (₹)", min_value=0.0, step=50.0, value=expected_cash, key="h_actual")
-    handover_amt = h2.number_input("Owner Handover Cash (₹)", min_value=0.0, step=50.0, value=0.0, key="h_handover")
-    counter_cash = max(0.0, actual_cash - handover_amt)
-    h3.metric("Counter Balance Cash", f"₹{counter_cash:,.2f}")
-
-    h_notes = st.text_input("వివరాలు / రిమార్క్స్", key="h_notes")
-
-    b1, b2 = st.columns([3, 1])
-    if b1.button("💾 Owner Handover సేవ్ చేయండి", use_container_width=True, type="primary", key="save_ho"):
-        eid = f"HO-{int(datetime.now().timestamp())}"
-        row = {
-            "entry_id": eid,
-            "date": h_date_str,
-            "staff_name": h_staff,
-            "cash_in": total_cash_in,
-            "phonepe_in": total_upi_in,
-            "cash_out": dist_c + exp_c,
-            "expected_cash": expected_cash,
-            "actual_cash": to_num(actual_cash),
-            "handover_cash": to_num(handover_amt),
-            "counter_cash": counter_cash,
-            "notes": h_notes.strip(),
-        }
-        ok, _ = post_action({"action": "add", "sheet": "handover", "row": row})
-        if ok:
-            st.success("Owner Handover రికార్డు సేవ్ అయింది!")
-            reset_form_keys({"h_handover": 0.0, "h_notes": ""})
-            refresh_data()
-
-    if b2.button("🔄 Reset Form", use_container_width=True, key="reset_ho"):
-        reset_form_keys({"h_handover": 0.0, "h_notes": ""})
-        st.rerun()
-
-    # WhatsApp Daily Summary Text & Link
-    wa_text = (
-        f"*Sri Lakshmi Gayatri Medicals — Daily Report ({h_date_str})*\n"
-        f"Staff: {h_staff}\n"
-        f"• OP Sale: Cash ₹{op_c:,.0f} | PhonePe ₹{op_u:,.0f}\n"
-        f"• Dr Fees: Cash ₹{dr_c:,.0f} | PhonePe ₹{dr_u:,.0f}\n"
-        f"• IP Sale: Cash ₹{ip_c:,.0f} | PhonePe ₹{ip_u:,.0f}\n"
-        f"• Total Cash In: ₹{total_cash_in:,.0f} | Total PhonePe: ₹{total_upi_in:,.0f}\n"
-        f"• Distributor Cash: ₹{dist_c:,.0f} | Expenditure: ₹{exp_c:,.0f}\n"
-        f"• Expected Cash: ₹{expected_cash:,.0f} | Actual: ₹{to_num(actual_cash):,.0f}\n"
-        f"• Owner Handover: ₹{to_num(handover_amt):,.0f} | Counter Cash: ₹{counter_cash:,.0f}"
-    )
-    with st.expander("📲 WhatsApp Daily Report Text & Share"):
-        st.code(wa_text, language="text")
-        wa_url = f"https://wa.me/?text={urllib.parse.quote(wa_text)}"
-        st.link_button("📤 Share on WhatsApp", wa_url)
-
-    st.markdown("### 📜 Handover హిస్టరీ")
-    if not ho_df.empty:
-        st.dataframe(ho_df, use_container_width=True, hide_index=True)
-    else:
-        st.info("ఇంకా Handover రికార్డులు లేవు.")
-
-    render_tab_daily_and_monthly_reports("handover", "6. Owner Handover", ho_df, h_date_str, mode="handover")
-    render_delete_expander("handover", ho_df)
-
-# =============================================================================
-# TAB 7: 7. OVERALL DAILY & MONTHLY REPORT + AI AUDIT + FULL EXCEL EXPORT
-# =============================================================================
-elif selected_tab == "7. Monthly Report":
-    st.markdown("## 📊 7. Overall Daily & Monthly Report + AI Audit")
-
-    report_scope = st.radio(
-        "రిపోర్ట్ పరిధి (Report Scope)",
-        ["📆 Monthly Overall Report", "📅 Daily Overall Report"],
-        horizontal=True,
-        key="ov_scope",
-    )
-
-    today_d = date.today()
-
-    def sum_col_safe(df, col):
-        if df is None or df.empty or col not in df.columns:
-            return 0.0
-        return df[col].apply(to_num).sum()
-
-    if report_scope == "📅 Daily Overall Report":
-        ov_date = st.date_input("తేదీ (Date - DD/MM/YYYY)", value=today_d, format="DD/MM/YYYY", key="ov_date")
-        ov_tag = fmt_ddmmyyyy(ov_date)
-        file_tag = f"Overall_Daily_Report_{ov_tag.replace('/', '-')}"
-        op_sub = filter_by_date_str(op_df, ov_tag, "date")
-        dr_sub = filter_by_date_str(dr_df, ov_tag, "date")
-        ip_sub = filter_by_date_str(ip_df, ov_tag, "date")
-        dist_sub = filter_by_date_str(dist_df, ov_tag, "date")
-        exp_sub = filter_by_date_str(exp_df, ov_tag, "date")
-        ho_sub = filter_by_date_str(ho_df, ov_tag, "date")
-    else:
-        c_m1, c_m2 = st.columns(2)
-        m_sel_label = c_m1.selectbox("నెల (Month)", MONTHS_LIST, index=today_d.month - 1, key="ov_month")
-        y_sel = c_m2.number_input("సంవత్సరం (Year)", min_value=2020, max_value=2035, value=today_d.year, step=1, key="ov_year")
-        m_num = int(m_sel_label.split(" - ")[0])
-        ov_tag = f"{m_sel_label.split(' - ')[1]} {int(y_sel)}"
-        file_tag = f"Overall_Monthly_Report_{ov_tag.replace(' ', '_')}"
-        op_sub = filter_by_month_year(op_df, m_num, int(y_sel), "date")
-        dr_sub = filter_by_month_year(dr_df, m_num, int(y_sel), "date")
-        ip_sub = filter_by_month_year(ip_df, m_num, int(y_sel), "date")
-        dist_sub = filter_by_month_year(dist_df, m_num, int(y_sel), "date")
-        exp_sub = filter_by_month_year(exp_df, m_num, int(y_sel), "date")
-        ho_sub = filter_by_month_year(ho_df, m_num, int(y_sel), "date")
-
-    op_c = sum_col_safe(op_sub, "cash")
-    op_u = sum_col_safe(op_sub, "phonepe")
-    op_total = sum_col_safe(op_sub, "total") if (not op_sub.empty and "total" in op_sub.columns) else (op_c + op_u)
-
-    dr_c = sum_col_safe(dr_sub, "cash")
-    dr_u = sum_col_safe(dr_sub, "phonepe")
-    dr_total = sum_col_safe(dr_sub, "total") if (not dr_sub.empty and "total" in dr_sub.columns) else (dr_c + dr_u)
-
-    ip_c = sum_col_safe(ip_sub, "cash_paid")
-    ip_u = sum_col_safe(ip_sub, "phonepe_paid")
-    ip_bills = sum_col_safe(ip_sub, "total_amount")
-    ip_paid_total = sum_col_safe(ip_sub, "total_paid") if (not ip_sub.empty and "total_paid" in ip_sub.columns) else (ip_c + ip_u)
-    ip_bal = max(0.0, ip_bills - ip_paid_total)
-
-    dist_c = sum_col_safe(dist_sub, "cash_paid")
-    dist_u = sum_col_safe(dist_sub, "phonepe_paid")
-    dist_bills = sum_col_safe(dist_sub, "bill_amount")
-    dist_paid_total = (
-        sum_col_safe(dist_sub, "total_paid") if (not dist_sub.empty and "total_paid" in dist_sub.columns) else (dist_c + dist_u)
-    )
-    dist_bal = max(0.0, dist_bills - dist_paid_total)
-
-    exp_total = sum_col_safe(exp_sub, "amount")
-    ho_total = sum_col_safe(ho_sub, "handover_cash")
-
-    gross_collections = op_total + dr_total + ip_paid_total
-    total_outflow = dist_paid_total + exp_total
-    net_balance = max(0.0, gross_collections - total_outflow)
-
-    summary_rows = [
-        {"విభాగం (Department)": "1. OP Sale", "Cash (₹)": round(op_c, 2), "PhonePe (₹)": round(op_u, 2), "మొత్తం (₹)": round(op_total, 2), "Balance (₹)": 0.0},
-        {"విభాగం (Department)": "2. Dr Fees", "Cash (₹)": round(dr_c, 2), "PhonePe (₹)": round(dr_u, 2), "మొత్తం (₹)": round(dr_total, 2), "Balance (₹)": 0.0},
-        {"విభాగం (Department)": "3. IP Sale (Paid)", "Cash (₹)": round(ip_c, 2), "PhonePe (₹)": round(ip_u, 2), "మొత్తం (₹)": round(ip_paid_total, 2), "Balance (₹)": round(ip_bal, 2)},
-        {"విభాగం (Department)": "4. Distributor Payments", "Cash (₹)": round(dist_c, 2), "PhonePe (₹)": round(dist_u, 2), "మొత్తం (₹)": round(dist_paid_total, 2), "Balance (₹)": round(dist_bal, 2)},
-        {"విభాగం (Department)": "5. Expenditure", "Cash (₹)": round(exp_total, 2), "PhonePe (₹)": 0.0, "మొత్తం (₹)": round(exp_total, 2), "Balance (₹)": 0.0},
-        {"విభాగం (Department)": "6. Owner Handover", "Cash (₹)": round(ho_total, 2), "PhonePe (₹)": 0.0, "మొత్తం (₹)": round(ho_total, 2), "Balance (₹)": 0.0},
-    ]
-    summary_df = pd.DataFrame(summary_rows)
-    st.markdown(f"### 📋 {ov_tag} — సమగ్ర విభాగాల నివేదిక")
-    st.dataframe(summary_df, use_container_width=True, hide_index=True)
-
-    g1, g2, g3, g4 = st.columns(4)
-    g1.metric("Grand Total Collections", f"₹{gross_collections:,.2f}")
-    g2.metric("Grand Total Outflow", f"₹{total_outflow:,.2f}")
-    g3.metric("IP + Dist Pending Balance", f"₹{(ip_bal + dist_bal):,.2f}")
-    g4.metric("Net Balance", f"₹{net_balance:,.2f}")
-
-    # Multi-sheet Complete Workbook Download (Summary + All 6 Sheets)
-    all_sheets_xlsx = build_excel_bytes(
-        {
-            "1_OP_Sale": op_sub,
-            "2_Dr_Fees": dr_sub,
-            "3_IP_Sale": ip_sub,
-            "4_Distributor": dist_sub,
-            "5_Expenditure": exp_sub,
-            "6_Handover": ho_sub,
-        },
-        summary_rows=summary_rows,
-    )
-    st.download_button(
-        label=f"📥 Download Complete Report Workbook ({file_tag}.xlsx)",
-        data=all_sheets_xlsx,
-        file_name=f"{file_tag}.xlsx",
-        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True,
-        type="primary",
-        key="dl_complete_ov_xlsx",
-    )
-
-    api_key = st.secrets.get("GEMINI_API_KEY", os.environ.get("GEMINI_API_KEY", ""))
-    if st.button("🤖 Generate AI Audit Summary", use_container_width=True, key="ai_audit_btn"):
-        if not api_key:
-            st.warning("GEMINI_API_KEY సెట్ చేయలేదు.")
+    if st.button("💾 Cash Expenditure సేవ్ చేయండి", type="primary", use_container_width=True):
+        if not exp_date:
+            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+        elif exp_cash_amt <= 0:
+            st.warning("దయచేసి క్యాష్ ఖర్చు మొత్తం (₹) ఎంటర్ చేయండి.")
         else:
-            with st.spinner("AI ఆడిట్ నివేదిక సిద్ధమవుతోంది..."):
-                client = genai.Client(api_key=api_key)
-                prompt = (
-                    f"Sri Lakshmi Gayatri Medicals Report ({ov_tag}):\n"
-                    f"OP Sale: ₹{op_total:,.2f} (Cash ₹{op_c:,.2f}, UPI ₹{op_u:,.2f})\n"
-                    f"Dr Fees: ₹{dr_total:,.2f} (Cash ₹{dr_c:,.2f}, UPI ₹{dr_u:,.2f})\n"
-                    f"IP Paid: ₹{ip_paid_total:,.2f} (Pending Balance ₹{ip_bal:,.2f})\n"
-                    f"Gross Collections: ₹{gross_collections:,.2f}\n"
-                    f"Distributor Paid: ₹{dist_paid_total:,.2f} (Pending Balance ₹{dist_bal:,.2f}), Expenditure: ₹{exp_total:,.2f}\n"
-                    f"Net Balance: ₹{net_balance:,.2f}\n"
-                    f"Give a concise, helpful Telugu audit summary with key observations and cash/payment tips."
-                )
-                res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
-                st.markdown(res.text)
+            with st.spinner("ఖర్చు వివరాలు సేవ్ అవుతున్నాయి..."):
+                res = call_backend({
+                    "action": "add_expenditure",
+                    "date": sel_iso,
+                    "staff_name": exp_staff,
+                    "category": exp_category,
+                    "cash_amount": exp_cash_amt,
+                    "notes": exp_notes
+                })
+                if res.get("status") == "success":
+                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} మొత్తం Cash ఖర్చులు: ₹{updated_exp_today:,.2f}")
+                    st.rerun()
+                else:
+                    st.error(res.get
