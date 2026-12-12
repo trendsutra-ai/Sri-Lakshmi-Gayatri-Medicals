@@ -250,15 +250,24 @@ def ask_gemini_ai(prompt_text: str):
             continue
     return f"⚠️ AI రిపోర్ట్ విఫలమైంది (API Key చెక్ చేయండి): {last_err}"
 
+def _widget_key(base_key: str) -> str:
+    ver = int(st.session_state.get(f"_ver_{base_key}", 0))
+    return f"{base_key}_v{ver}"
+
 def reset_form_keys(keys_to_clear):
     for k in keys_to_clear:
+        st.session_state[f"_ver_{k}"] = int(st.session_state.get(f"_ver_{k}", 0)) + 1
+        cur_wkey = f"{k}_v{int(st.session_state.get(f'_ver_{k}', 0)) - 1}"
+        if cur_wkey in st.session_state:
+            del st.session_state[cur_wkey]
         if k in st.session_state:
             del st.session_state[k]
 
 def amount_input(label: str, key: str, default_val: float = None) -> float:
-    """0.00 లైట్ వాటర్‌మార్క్‌తో సులభంగా అమౌంట్ టైప్ చేసే బాక్స్"""
+    """0.00 లైట్ వాటర్‌మార్క్‌తో సులభంగా అమౌంట్ టైప్ చేసే బాక్స్ (0.00 Watermark Box)"""
+    wkey = _widget_key(key)
     init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
-    raw_val = st.text_input(label, value=init_str, placeholder="0.00", key=key)
+    raw_val = st.text_input(label, value=init_str, placeholder="0.00", key=wkey)
     cleaned = str(raw_val).replace(",", "").strip()
     if not cleaned:
         return 0.0
@@ -266,7 +275,7 @@ def amount_input(label: str, key: str, default_val: float = None) -> float:
         num = float(cleaned)
         return max(0.0, num)
     except ValueError:
-        st.caption("⚠️ దయచేసి అంకెలు (Numbers) మాత్రమే టైప్ చేయండి.")
+        st.caption("⚠️ దయచేసి అంకెలు (Numbers) మాత్రమే టైప్ చేయండి / Please type numbers only.")
         return 0.0
 
 def format_ddmmyyyy(d_val) -> str:
@@ -547,6 +556,22 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
         _show_metrics(m_rows)
         render_report_downloads(f"{tab_key}_m_{sel_ym}", f"{tab_key}_Monthly_{sel_ym}", m_sub, m_rows)
 
+def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
+    s = str(raw_id or "").strip().upper()
+    digits = "".join(ch for ch in s if ch.isdigit())
+    yr_str = ""
+    if len(fallback_date_str) >= 4 and fallback_date_str[:4].isdigit():
+        yr_str = fallback_date_str[:4]
+    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099:
+        yr_num = int(digits[:4])
+        seq_num = int(digits[4:])
+        return (yr_num, seq_num, True)
+    if digits.isdigit():
+        yr_num = int(yr_str) if yr_str else date.today().year
+        return (yr_num, int(digits), False)
+    yr_num = int(yr_str) if yr_str else date.today().year
+    return (yr_num, 10**9, False)
+
 def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "entry_id", target_date_obj=None) -> str:
     """సంవత్సరం ముందుగా వచ్చేలా వరుస క్రమంలో Entry ID రూపొందిస్తుంది (ఉదా: OP-202601, OP-202602)."""
     yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
@@ -555,26 +580,33 @@ def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "e
     if df is not None and not df.empty and id_col in df.columns:
         for raw_id in df[id_col].dropna().astype(str):
             s = raw_id.strip().upper()
-            digits = "".join(ch for ch in s if ch.isdigit())
-            if s.startswith(f"{p}-") and len(digits) >= 6:
-                yr_part = digits[:4]
-                seq_part = digits[4:]
-                if yr_part.isdigit() and int(yr_part) == yr and seq_part.isdigit():
-                    max_seq = max(max_seq, int(seq_part))
+            yr_n, seq_n, is_yr_seq = _extract_year_and_seq(s)
+            if s.startswith(f"{p}-") and is_yr_seq and yr_n == yr:
+                max_seq = max(max_seq, seq_n)
     return f"{p}-{yr}{max_seq + 1:02d}"
 
-def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True) -> pd.DataFrame:
-    """Entry ID / Date ఆధారంగా వరుస క్రమంలో (01, 02...) డేటాఫ్రేమ్‌ను అమరుస్తుంది."""
+def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True, prefix: str = "") -> pd.DataFrame:
+    """ప్రతి వరుసను క్రమ సంఖ్యలో (01, 02...) అమర్చి, Entry ID కూడా వరుస క్రమంలో చూపిస్తుంది."""
     if df is None or df.empty:
         return df
     out = df.copy()
     def _sort_key(row):
         eid = str(row.get(id_col, "")).strip().upper()
-        digits = "".join(ch for ch in eid if ch.isdigit())
-        seq_num = int(digits) if digits.isdigit() else 10**18
-        return (str(row.get("date", "")), seq_num, eid)
+        d_str = str(row.get("date", "")).strip()
+        yr_n, seq_n, is_yr_seq = _extract_year_and_seq(eid, d_str)
+        # Timestamp-like long IDs (e.g., IP-1797085546624) come after clean 01, 02 IDs in chronological order
+        bucket = 0 if is_yr_seq else 1
+        return (d_str, bucket, yr_n, seq_n, eid)
     out["_seq_sort"] = out.apply(_sort_key, axis=1)
-    out = out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"])
+    out = out.sort_values(by="_seq_sort", ascending=True).drop(columns=["_seq_sort"]).reset_index(drop=True)
+    if prefix and id_col in out.columns:
+        p = str(prefix).strip().upper()
+        for idx in range(len(out)):
+            d_str = str(out.at[idx, "date"] if "date" in out.columns else "").strip()
+            yr_str = d_str[:4] if (len(d_str) >= 4 and d_str[:4].isdigit()) else str(date.today().year)
+            out.at[idx, id_col] = f"{p}-{yr_str}{idx + 1:02d}"
+    if not ascending:
+        out = out.iloc[::-1].reset_index(drop=True)
     return out
 
 # -----------------------------------------------------------------------------
@@ -629,43 +661,42 @@ st.divider()
 # TAB 1: 1. OP Sale
 # =============================================================================
 if selected_tab == "1. OP Sale":
-    st.subheader("💊 1. OP Sale (ఔట్ పేషెంట్ మందుల అమ్మకాలు)")
-    
+    st.subheader("💊 1. OP Sale (OP అమ్మకాలు / Out-Patient Sales)")
+
     c1, c2 = st.columns(2)
     with c1:
-        op_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
-        op_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="op_cash")
+        op_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
+        op_cash = amount_input("క్యాష్ / Cash (₹)", key="op_cash")
     with c2:
-        op_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="op_staff")
-        op_phonepe = amount_input("PhonePe / UPI (ఆన్‌లైన్ వసూళ్లు ₹)", key="op_phonepe")
-    
-    op_notes = st.text_input("వివరాలు / రిమార్క్స్ (Optional)", placeholder="ఉదా: మార్నింగ్ & ఈవెనింగ్ OP సేల్స్", key="op_notes")
+        op_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="op_staff")
+        op_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="op_phonepe")
+
+    op_notes = st.text_input("వివరాలు / Notes & Remarks (Optional)", placeholder="ఉదా: OP సేల్స్ / Ex: Morning & Evening OP Sales", key=_widget_key("op_notes"))
     op_total = op_cash + op_phonepe
 
     sel_iso = to_iso_date(op_date)
     next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Entry ID", next_op_id)
-    m2.metric("ప్రస్తుత Cash", f"₹{op_cash:,.2f}")
-    m3.metric("ప్రస్తుత PhonePe", f"₹{op_phonepe:,.2f}")
-    m4.metric("ఈ ఎంట్రీ మొత్తం", f"₹{op_total:,.2f}")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("ప్రస్తుత క్యాష్ / Current Cash", f"₹{op_cash:,.2f}")
+    m2.metric("ప్రస్తుత ఫోన్‌పే / Current PhonePe", f"₹{op_phonepe:,.2f}")
+    m3.metric("ఈ ఎంట్రీ మొత్తం / Entry Total", f"₹{op_total:,.2f}")
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_op_clicked = st.button("💾 OP Sale సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_op")
+        save_op_clicked = st.button("💾 OP Sale సేవ్ చేయండి / Save OP Sale", type="primary", use_container_width=True, key="btn_save_op")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_op"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_op"):
             reset_form_keys(["op_cash", "op_phonepe", "op_notes"])
             st.rerun()
 
     if save_op_clicked:
         if not op_date:
-            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+            st.warning("దయచేసి తేదీ ఎంచుకోండి / Please select Date!")
         elif op_total <= 0:
-            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
+            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి / Please enter Cash or PhonePe amount.")
         else:
-            with st.spinner("సేవ్ అవుతోంది..."):
+            with st.spinner("సేవ్ అవుతోంది / Saving..."):
                 res = call_backend({
                     "action": "add_op_sale",
                     "entry_id": next_op_id,
@@ -677,14 +708,15 @@ if selected_tab == "1. OP Sale":
                     "notes": op_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! ({next_op_id}) — {format_ddmmyyyy(sel_iso)} | ఈ ఎంట్రీ మొత్తం: ₹{op_total:,.2f}")
+                    reset_form_keys(["op_cash", "op_phonepe", "op_notes"])
+                    st.success(f"✅ సేవ్ అయింది / Saved! {format_ddmmyyyy(sel_iso)} | మొత్తం / Total: ₹{op_total:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
 
     if not df_op.empty:
-        st.markdown("#### 📜 ఇటీవలి OP Sale ఎంట్రీలు")
-        disp_op = sort_sequential_df(df_op, "entry_id", ascending=True).copy()
+        st.markdown("#### 📜 OP Sale ఎంట్రీలు / OP Sale Entries")
+        disp_op = sort_sequential_df(df_op, "entry_id", ascending=True, prefix="OP").copy()
         disp_op["date"] = disp_op["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_op, use_container_width=True)
         render_delete_section(
@@ -697,43 +729,42 @@ if selected_tab == "1. OP Sale":
 # TAB 2: 2. Dr Fees
 # =============================================================================
 elif selected_tab == "2. Dr Fees":
-    st.subheader("🩺 2. Dr Fees (డాక్టర్ కన్సల్టేషన్ ఫీజులు)")
-    
+    st.subheader("🩺 2. Dr Fees (డాక్టర్ ఫీజులు / Doctor Consultation Fees)")
+
     c1, c2 = st.columns(2)
     with c1:
-        dr_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
-        dr_name = st.text_input("డాక్టర్ పేరు (Doctor Name - Optional)", placeholder="ఉదా: Dr. రమేష్ గారు", key="dr_name")
-        dr_cash = amount_input("Cash (క్యాష్ వసూళ్లు ₹)", key="dr_cash")
+        dr_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
+        dr_name = st.text_input("డాక్టర్ పేరు / Doctor Name (Optional)", placeholder="ఉదా: Dr. రమేష్ / Ex: Dr. Ramesh", key=_widget_key("dr_name"))
+        dr_cash = amount_input("క్యాష్ / Cash (₹)", key="dr_cash")
     with c2:
-        dr_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="dr_staff")
-        dr_notes = st.text_input("వివరాలు / OP కౌంట్ (Optional)", placeholder="ఉదా: 25 మంది పేషెంట్లు", key="dr_notes")
-        dr_phonepe = amount_input("PhonePe / UPI (ఆన్‌లైన్ వసూళ్లు ₹)", key="dr_phonepe")
+        dr_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="dr_staff")
+        dr_notes = st.text_input("వివరాలు & OP కౌంట్ / Notes & OP Count (Optional)", placeholder="ఉదా: 25 పేషెంట్లు / Ex: 25 Patients", key=_widget_key("dr_notes"))
+        dr_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="dr_phonepe")
 
     dr_total = dr_cash + dr_phonepe
     sel_iso = to_iso_date(dr_date)
     next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", dr_date)
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Entry ID", next_dr_id)
-    m2.metric("ప్రస్తుత Cash", f"₹{dr_cash:,.2f}")
-    m3.metric("ప్రస్తుత PhonePe", f"₹{dr_phonepe:,.2f}")
-    m4.metric("ఈ ఎంట్రీ మొత్తం", f"₹{dr_total:,.2f}")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("ప్రస్తుత క్యాష్ / Current Cash", f"₹{dr_cash:,.2f}")
+    m2.metric("ప్రస్తుత ఫోన్‌పే / Current PhonePe", f"₹{dr_phonepe:,.2f}")
+    m3.metric("ఈ ఎంట్రీ మొత్తం / Entry Total", f"₹{dr_total:,.2f}")
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_dr_clicked = st.button("💾 Dr Fees సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_dr")
+        save_dr_clicked = st.button("💾 Dr Fees సేవ్ చేయండి / Save Dr Fees", type="primary", use_container_width=True, key="btn_save_dr")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_dr"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_dr"):
             reset_form_keys(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"])
             st.rerun()
 
     if save_dr_clicked:
         if not dr_date:
-            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+            st.warning("దయచేసి తేదీ ఎంచుకోండి / Please select Date!")
         elif dr_total <= 0:
-            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
+            st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి / Please enter Cash or PhonePe amount.")
         else:
-            with st.spinner("సేవ్ అవుతోంది..."):
+            with st.spinner("సేవ్ అవుతోంది / Saving..."):
                 res = call_backend({
                     "action": "add_dr_fee",
                     "entry_id": next_dr_id,
@@ -746,14 +777,15 @@ elif selected_tab == "2. Dr Fees":
                     "notes": dr_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! ({next_dr_id}) — {format_ddmmyyyy(sel_iso)} | ఈ ఎంట్రీ మొత్తం: ₹{dr_total:,.2f}")
+                    reset_form_keys(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"])
+                    st.success(f"✅ సేవ్ అయింది / Saved! {format_ddmmyyyy(sel_iso)} | మొత్తం / Total: ₹{dr_total:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
 
     if not df_dr.empty:
-        st.markdown("#### 📜 ఇటీవలి Dr Fees ఎంట్రీలు")
-        disp_dr = sort_sequential_df(df_dr, "entry_id", ascending=True).copy()
+        st.markdown("#### 📜 Dr Fees ఎంట్రీలు / Dr Fees Entries")
+        disp_dr = sort_sequential_df(df_dr, "entry_id", ascending=True, prefix="DR").copy()
         disp_dr["date"] = disp_dr["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_dr, use_container_width=True)
         render_delete_section(
@@ -815,73 +847,72 @@ elif selected_tab == "3. IP Sale":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        ip_entry_date = st.date_input("పేమెంట్ / ఎంట్రీ తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_entry_date", on_change=reset_form_keys, args=(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid"],))
+        ip_entry_date = st.date_input("తేదీ / Entry Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ip_entry_date", on_change=reset_form_keys, args=(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid"],))
         if is_existing_pat:
-            patient_name = st.text_input("Patient Name (పేషెంట్ పేరు)*", value=patient_records[selected_patient_opt]["patient_name"], key="ip_p_name_ex")
-            ip_num = st.text_input("IP Number (IP నంబర్)*", value=patient_records[selected_patient_opt]["ip_num"], key="ip_num_ex")
+            patient_name = st.text_input("పేషెంట్ పేరు / Patient Name*", value=patient_records[selected_patient_opt]["patient_name"], key=_widget_key("ip_p_name_ex"))
+            ip_num = st.text_input("IP నంబర్ / IP Number*", value=patient_records[selected_patient_opt]["ip_num"], key=_widget_key("ip_num_ex"))
         else:
-            patient_name = st.text_input("Patient Name (పేషెంట్ పేరు)*", placeholder="ఉదా: K. వెంకటేశ్వరరావు", key="ip_p_name_new")
-            ip_num = st.text_input("IP Number (IP నంబర్)*", placeholder="ఉదా: IP-2026-104", key="ip_num_new")
+            patient_name = st.text_input("పేషెంట్ పేరు / Patient Name*", placeholder="ఉదా: K. వెంకటేశ్వరరావు / Ex: K. Venkata Rao", key=_widget_key("ip_p_name_new"))
+            ip_num = st.text_input("IP నంబర్ / IP Number*", placeholder="ఉదా: IP-2026-104", key=_widget_key("ip_num_new"))
 
     with c2:
-        ip_staff = st.selectbox("Staff Name (ఎంట్రీ చేసిన వారు)", STAFF_NAMES, key="ip_staff")
+        ip_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="ip_staff")
         if is_existing_pat:
-            room_num = st.text_input("Room Number (రూమ్ నంబర్)", value=patient_records[selected_patient_opt]["room_num"], key="ip_room_ex")
+            room_num = st.text_input("రూమ్ నంబర్ / Room Number", value=patient_records[selected_patient_opt]["room_num"], key=_widget_key("ip_room_ex"))
             try:
                 adm_default = datetime.strptime(patient_records[selected_patient_opt]["admit_date"], "%Y-%m-%d").date()
             except Exception:
                 adm_default = date.today()
-            admit_date = st.date_input("Admit Date (చేరిన తేదీ - DD/MM/YYYY)", value=adm_default, format="DD/MM/YYYY", key="admit_date_ex")
+            admit_date = st.date_input("చేరిన తేదీ / Admit Date (DD/MM/YYYY)", value=adm_default, format="DD/MM/YYYY", key="admit_date_ex")
         else:
-            room_num = st.text_input("Room Number (రూమ్ నంబర్)", placeholder="ఉదా: Room 206", key="ip_room_new")
-            admit_date = st.date_input("Admit Date (చేరిన తేదీ - DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="admit_date_new")
+            room_num = st.text_input("రూమ్ నంబర్ / Room Number", placeholder="ఉదా: Room 206", key=_widget_key("ip_room_new"))
+            admit_date = st.date_input("చేరిన తేదీ / Admit Date (DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="admit_date_new")
 
     with c3:
-        has_discharged = st.checkbox("డిశ్చార్జ్ అయ్యారా? (Discharged?)", value=False, key="has_discharged")
+        has_discharged = st.checkbox("డిశ్చార్జ్ అయ్యారా? / Discharged?", value=False, key="has_discharged")
         if has_discharged:
-            d_obj = st.date_input("Discharge Date (డిశ్చార్జ్ తేదీ - DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="discharge_date")
+            d_obj = st.date_input("డిశ్చార్జ్ తేదీ / Discharge Date (DD/MM/YYYY)", value=date.today(), format="DD/MM/YYYY", key="discharge_date")
             discharge_date = to_iso_date(d_obj)
         else:
             discharge_date = "Admitted"
-        ip_notes = st.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: మందుల బిల్లు / అడ్వాన్స్ పేమెంట్", key="ip_notes")
+        ip_notes = st.text_input("వివరాలు / Notes & Remarks", placeholder="ఉదా: మందుల బిల్లు / Ex: Medicine Bill", key=_widget_key("ip_notes"))
 
-    st.markdown("#### 💳 Payments వివరాలు (Cash & PhonePe)")
+    st.markdown("#### 💳 చెల్లింపు వివరాలు / Payments Details (Cash & PhonePe)")
     p1, p2, p3 = st.columns(3)
     with p1:
-        ip_total_bill = amount_input("ఈ బిల్లు మొత్తం (Bill Amount ₹)", key="ip_total_bill")
+        ip_total_bill = amount_input("ఈ బిల్లు మొత్తం / Bill Amount (₹)", key="ip_total_bill")
     with p2:
-        ip_cash_paid = amount_input("Paid — Cash (కట్టిన క్యాష్ ₹)", key="ip_cash_paid")
+        ip_cash_paid = amount_input("కట్టిన క్యాష్ / Paid Cash (₹)", key="ip_cash_paid")
     with p3:
-        ip_phonepe_paid = amount_input("Paid — PhonePe (కట్టిన PhonePe ₹)", key="ip_phonepe_paid")
+        ip_phonepe_paid = amount_input("కట్టిన ఫోన్‌పే / Paid PhonePe (₹)", key="ip_phonepe_paid")
 
     ip_total_paid = ip_cash_paid + ip_phonepe_paid
     ip_balance = max(0.0, ip_total_bill - ip_total_paid)
     next_ip_id = generate_sequential_entry_id("IP", df_ip, "entry_id", ip_entry_date)
 
     if ip_total_paid > ip_total_bill and ip_total_bill > 0:
-        st.caption("ℹ️ కట్టిన మొత్తం బిల్లు కంటే ఎక్కువగా ఉన్నప్పటికీ బ్యాలెన్స్ ₹0.00 గా చూపబడుతోంది.")
+        st.caption("ℹ️ కట్టిన మొత్తం బిల్లు కంటే ఎక్కువగా ఉన్నా బ్యాలెన్స్ ₹0.00 / Balance shown as ₹0.00 if paid exceeds bill.")
 
-    k1, k2, k3, k4 = st.columns(4)
-    k1.metric("Entry ID", next_ip_id)
-    k2.metric("ఈ బిల్లు మొత్తం", f"₹{ip_total_bill:,.2f}")
-    k3.metric("ఈసారి కట్టినది (Paid)", f"₹{ip_total_paid:,.2f}", delta=f"Cash: ₹{ip_cash_paid:,.0f} | UPI: ₹{ip_phonepe_paid:,.0f}")
-    k4.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{ip_balance:,.2f}")
+    k1, k2, k3 = st.columns(3)
+    k1.metric("ఈ బిల్లు మొత్తం / Bill Amount", f"₹{ip_total_bill:,.2f}")
+    k2.metric("ఈసారి కట్టినది / Paid Now", f"₹{ip_total_paid:,.2f}", delta=f"Cash: ₹{ip_cash_paid:,.0f} | UPI: ₹{ip_phonepe_paid:,.0f}")
+    k3.metric("ఈ ఎంట్రీ బ్యాలెన్స్ / Entry Balance", f"₹{ip_balance:,.2f}")
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_ip_clicked = st.button("💾 IP Sale ఎంట్రీ సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_ip")
+        save_ip_clicked = st.button("💾 IP Sale సేవ్ చేయండి / Save IP Sale", type="primary", use_container_width=True, key="btn_save_ip")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_ip"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_ip"):
             reset_form_keys(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid", "ip_p_name_new", "ip_num_new", "ip_room_new"])
             st.rerun()
 
     if save_ip_clicked:
         if not ip_entry_date:
-            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+            st.warning("దయచేసి తేదీ ఎంచుకోండి / Please select Date!")
         elif not patient_name.strip() or not ip_num.strip():
-            st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
+            st.warning("దయచేసి Patient Name మరియు IP Number ఎంటర్ చేయండి / Please enter Patient Name and IP Number!")
         else:
-            with st.spinner("IP Sale సేవ్ అవుతోంది..."):
+            with st.spinner("IP Sale సేవ్ అవుతోంది / Saving IP Sale..."):
                 res = call_backend({
                     "action": "add_ip_sale",
                     "entry_id": next_ip_id,
@@ -900,14 +931,15 @@ elif selected_tab == "3. IP Sale":
                     "notes": ip_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ IP Sale సేవ్ అయింది! ({next_ip_id}) — {patient_name}")
+                    reset_form_keys(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid", "ip_p_name_new", "ip_num_new", "ip_room_new"])
+                    st.success(f"✅ IP Sale సేవ్ అయింది / Saved! — {patient_name}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
 
     if not df_ip.empty:
-        st.markdown("#### 📋 అన్ని IP పేషెంట్ల బిల్లు & బ్యాలెన్స్ హిస్టరీ")
-        disp_ip = sort_sequential_df(df_ip, "entry_id", ascending=True).copy()
+        st.markdown("#### 📋 అన్ని IP పేషెంట్ల హిస్టరీ / All IP Patient Bills & Balances")
+        disp_ip = sort_sequential_df(df_ip, "entry_id", ascending=True, prefix="IP").copy()
         disp_ip["date"] = disp_ip["date"].apply(format_ddmmyyyy)
         disp_ip["admit_date"] = disp_ip["admit_date"].apply(format_ddmmyyyy)
         disp_ip["discharge_date"] = disp_ip["discharge_date"].apply(format_ddmmyyyy)
@@ -931,27 +963,28 @@ elif selected_tab == "4. Distributor payments":
     sheet_dists = sorted(df_dist["distributor_name"].dropna().astype(str).unique().tolist()) if not df_dist.empty else []
     all_dists = sorted(list(set([d.strip().upper() for d in (sheet_dists + st.session_state["custom_distributors"]) if d.strip()])))
 
-    with st.expander("➕ కొత్త Distributor Name యాడ్ చేయండి (Add New Distributor)", expanded=False):
+    with st.expander("➕ కొత్త డిస్ట్రిబ్యూటర్ పేరు యాడ్ చేయండి / Add New Distributor", expanded=False):
         nc1, nc2 = st.columns([3, 1])
         with nc1:
-            new_dist_input = st.text_input("కొత్త డిస్ట్రిబ్యూటర్ పేరు టైప్ చేయండి", placeholder="ఉదా: SRI BALAJI PHARMA DISTRIBUTORS", key="new_dist_box")
+            new_dist_input = st.text_input("కొత్త డిస్ట్రిబ్యూటర్ పేరు / New Distributor Name", placeholder="ఉదా: SRI BALAJI PHARMA DISTRIBUTORS", key=_widget_key("new_dist_box"))
         with nc2:
             st.write("")
             st.write("")
-            if st.button("➕ పేరు యాడ్ చేయండి", use_container_width=True):
+            if st.button("➕ యాడ్ చేయండి / Add Name", use_container_width=True):
                 clean_name = new_dist_input.strip().upper()
                 if clean_name:
                     if clean_name not in st.session_state["custom_distributors"]:
                         st.session_state["custom_distributors"].append(clean_name)
-                    st.success(f"'{clean_name}' జాబితాలో చేర్చబడింది! కింద డ్రాప్‌డౌన్‌లో ఎంచుకోండి.")
+                    reset_form_keys(["new_dist_box"])
+                    st.success(f"'{clean_name}' జాబితాలో చేర్చబడింది / Added to list!")
                 else:
-                    st.warning("దయచేసి పేరు టైప్ చేయండి.")
+                    st.warning("దయచేసి పేరు టైప్ చేయండి / Please type a name.")
 
-    dist_options = ["+ కొత్త డిస్ట్రిబ్యూటర్ టైప్ చేయండి"] + all_dists
-    selected_dist = st.selectbox("Distributor Name ఎంచుకోండి*", dist_options, index=1 if len(all_dists) > 0 else 0, key="dist_select_box")
+    dist_options = ["+ కొత్త డిస్ట్రిబ్యూటర్ / + New Distributor"] + all_dists
+    selected_dist = st.selectbox("డిస్ట్రిబ్యూటర్ పేరు / Distributor Name*", dist_options, index=1 if len(all_dists) > 0 else 0, key="dist_select_box")
 
-    if selected_dist == "+ కొత్త డిస్ట్రిబ్యూటర్ టైప్ చేయండి":
-        dist_name = st.text_input("డిస్ట్రిబ్యూటర్ పేరు*", placeholder="ఉదా: APOLLO PHARMA", key="new_dist_inline").strip().upper()
+    if selected_dist == "+ కొత్త డిస్ట్రిబ్యూటర్ / + New Distributor":
+        dist_name = st.text_input("డిస్ట్రిబ్యూటర్ పేరు / Distributor Name*", placeholder="ఉదా: APOLLO PHARMA", key=_widget_key("new_dist_inline")).strip().upper()
     else:
         dist_name = selected_dist
 
@@ -965,13 +998,13 @@ elif selected_tab == "4. Distributor payments":
             prev_dist_paid = float(d_hist["total_paid"].sum())
             prev_dist_bal = max(0.0, prev_dist_stock - prev_dist_paid)
 
-            st.markdown(f"#### 📂 **{dist_name}** — పూర్తి ఖాతా & లావాదేవీల హిస్టరీ")
+            st.markdown(f"#### 📂 **{dist_name}** — ఖాతా & హిస్టరీ / Ledger & History")
             dh1, dh2, dh3 = st.columns(3)
-            dh1.metric("ఇప్పటివరకు మొత్తం స్టాక్", f"₹{prev_dist_stock:,.2f}")
-            dh2.metric("ఇప్పటివరకు కట్టినది", f"₹{prev_dist_paid:,.2f}")
-            dh3.metric("ఇప్పటివరకు మిగిలిన బాకీ", f"₹{prev_dist_bal:,.2f}")
+            dh1.metric("మొత్తం స్టాక్ / Total Stock", f"₹{prev_dist_stock:,.2f}")
+            dh2.metric("కట్టిన మొత్తం / Total Paid", f"₹{prev_dist_paid:,.2f}")
+            dh3.metric("మిగిలిన బాకీ / Pending Balance", f"₹{prev_dist_bal:,.2f}")
 
-            disp_d_hist = d_hist.copy()
+            disp_d_hist = sort_sequential_df(d_hist, "txn_id", ascending=True, prefix="DIST").copy()
             disp_d_hist["date"] = disp_d_hist["date"].apply(format_ddmmyyyy)
             disp_d_hist["balance_amount"] = disp_d_hist["balance_amount"].apply(lambda x: max(0.0, float(x)))
             st.dataframe(disp_d_hist, use_container_width=True)
@@ -979,45 +1012,44 @@ elif selected_tab == "4. Distributor payments":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        d_date = st.date_input("పేమెంట్ / బిల్లు తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
-        d_staff = st.selectbox("Staff Name", STAFF_NAMES, key="d_staff")
+        d_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
+        d_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="d_staff")
     with c2:
-        bill_no = st.text_input("ఇన్‌వాయిస్ / బిల్ నంబర్", placeholder="INV-2045", key="d_bill")
-        stock_amt = amount_input("Stock Amount (కొన్న స్టాక్ బిల్లు మొత్తం ₹)", key="d_stock")
-        d_notes = st.text_input("వివరాలు / రిమార్క్స్", placeholder="ఉదా: కొత్త స్టాక్ / పాత బాకీ చెల్లింపు", key="d_notes")
+        bill_no = st.text_input("బిల్ నంబర్ / Bill Number", placeholder="INV-2045", key=_widget_key("d_bill"))
+        stock_amt = amount_input("స్టాక్ మొత్తం / Stock Amount (₹)", key="d_stock")
+        d_notes = st.text_input("వివరాలు / Notes & Remarks", placeholder="ఉదా: కొత్త స్టాక్ / Ex: New Stock", key=_widget_key("d_notes"))
     with c3:
-        paid_cash = amount_input("Paid Amount — Cash (క్యాష్ చెల్లింపు ₹)", key="d_cash")
-        paid_phonepe = amount_input("Paid Amount — PhonePe (ఆన్‌లైన్ చెల్లింపు ₹)", key="d_phonepe")
+        paid_cash = amount_input("కట్టిన క్యాష్ / Paid Cash (₹)", key="d_cash")
+        paid_phonepe = amount_input("కట్టిన ఫోన్‌పే / Paid PhonePe (₹)", key="d_phonepe")
 
     total_paid_now = paid_cash + paid_phonepe
     bal_now = max(0.0, stock_amt - total_paid_now)
     next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Entry ID", next_dist_id)
-    m2.metric("Stock Amount", f"₹{stock_amt:,.2f}")
-    m3.metric("Paid Amount (Cash + UPI)", f"₹{total_paid_now:,.2f}")
-    m4.metric("ఈ బిల్లు బ్యాలెన్స్", f"₹{bal_now:,.2f}")
+    m1, m2, m3 = st.columns(3)
+    m1.metric("స్టాక్ మొత్తం / Stock Amount", f"₹{stock_amt:,.2f}")
+    m2.metric("కట్టిన మొత్తం / Paid Amount", f"₹{total_paid_now:,.2f}")
+    m3.metric("ఈ బిల్లు బ్యాలెన్స్ / Bill Balance", f"₹{bal_now:,.2f}")
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_dist_clicked = st.button("💾 Distributor Payment సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_dist")
+        save_dist_clicked = st.button("💾 పేమెంట్ సేవ్ చేయండి / Save Distributor Payment", type="primary", use_container_width=True, key="btn_save_dist")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_dist"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_dist"):
             reset_form_keys(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe", "new_dist_inline"])
             st.rerun()
 
     if save_dist_clicked:
         if not d_date:
-            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+            st.warning("దయచేసి తేదీ ఎంచుకోండి / Please select Date!")
         elif not dist_name:
-            st.warning("దయచేసి Distributor Name ఎంటర్ చేయండి!")
+            st.warning("దయచేసి Distributor Name ఎంటర్ చేయండి / Please enter Distributor Name!")
         elif stock_amt <= 0 and total_paid_now <= 0:
-            st.warning("దయచేసి Stock Amount లేదా Paid Amount ఎంటర్ చేయండి!")
+            st.warning("దయచేసి Stock Amount లేదా Paid Amount ఎంటర్ చేయండి / Please enter Stock or Paid amount!")
         else:
             if dist_name not in st.session_state["custom_distributors"]:
                 st.session_state["custom_distributors"].append(dist_name)
-            with st.spinner("సేవ్ అవుతోంది..."):
+            with st.spinner("సేవ్ అవుతోంది / Saving..."):
                 res = call_backend({
                     "action": "add_dist_txn",
                     "txn_id": next_dist_id,
@@ -1035,15 +1067,16 @@ elif selected_tab == "4. Distributor payments":
                     "notes": d_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! ({next_dist_id}) — {dist_name}")
+                    reset_form_keys(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe", "new_dist_inline"])
+                    st.success(f"✅ సేవ్ అయింది / Saved! — {dist_name}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
 
     st.divider()
-    st.subheader("📋 డిస్ట్రిబ్యూటర్ల వారీగా మొత్తం బ్యాలెన్స్ సారాంశం & అన్ని ట్రాన్సాక్షన్స్")
+    st.subheader("📋 డిస్ట్రిబ్యూటర్ల సారాంశం & లావాదేవీలు / Distributor Summary & Transactions")
     if df_dist.empty:
-        st.info("ఇంకా డిస్ట్రిబ్యూటర్ ఎంట్రీలు నమోదు కాలేదు.")
+        st.info("ఇంకా డిస్ట్రిబ్యూటర్ ఎంట్రీలు లేవు / No distributor entries yet.")
     else:
         summary_df = df_dist.groupby("distributor_name", as_index=False).agg(
             Stock_Amount=("stock_amount", "sum"),
@@ -1054,21 +1087,21 @@ elif selected_tab == "4. Distributor payments":
         summary_df["Balance_Amount"] = (summary_df["Stock_Amount"] - summary_df["Paid_Amount"]).clip(lower=0.0)
         
         k1, k2, k3 = st.columns(3)
-        k1.metric("మొత్తం Stock Amount", f"₹{summary_df['Stock_Amount'].sum():,.2f}")
-        k2.metric("మొత్తం Paid Amount", f"₹{summary_df['Paid_Amount'].sum():,.2f}")
-        k3.metric("మొత్తం Balance Amount", f"₹{summary_df['Balance_Amount'].sum():,.2f}")
+        k1.metric("మొత్తం స్టాక్ / Total Stock", f"₹{summary_df['Stock_Amount'].sum():,.2f}")
+        k2.metric("కట్టిన మొత్తం / Total Paid", f"₹{summary_df['Paid_Amount'].sum():,.2f}")
+        k3.metric("మిగిలిన బాకీ / Total Balance", f"₹{summary_df['Balance_Amount'].sum():,.2f}")
 
         st.dataframe(summary_df.rename(columns={
-            "distributor_name": "Distributor Name",
-            "Stock_Amount": "Stock Amount (₹)",
-            "Paid_Cash": "Paid Cash (₹)",
-            "Paid_PhonePe": "Paid PhonePe (₹)",
-            "Paid_Amount": "Total Paid (₹)",
-            "Balance_Amount": "Balance Amount (₹)"
+            "distributor_name": "డిస్ట్రిబ్యూటర్ / Distributor Name",
+            "Stock_Amount": "స్టాక్ / Stock (₹)",
+            "Paid_Cash": "క్యాష్ / Paid Cash (₹)",
+            "Paid_PhonePe": "ఫోన్‌పే / Paid PhonePe (₹)",
+            "Paid_Amount": "కట్టినది / Total Paid (₹)",
+            "Balance_Amount": "బాకీ / Balance (₹)"
         }), use_container_width=True)
 
-        st.markdown("#### 📜 అన్ని డిస్ట్రిబ్యూటర్ లావాదేవీల హిస్టరీ")
-        all_d_disp = sort_sequential_df(df_dist, "txn_id", ascending=True).copy()
+        st.markdown("#### 📜 డిస్ట్రిబ్యూటర్ లావాదేవీలు / Distributor Transactions")
+        all_d_disp = sort_sequential_df(df_dist, "txn_id", ascending=True, prefix="DIST").copy()
         all_d_disp["date"] = all_d_disp["date"].apply(format_ddmmyyyy)
         all_d_disp["balance_amount"] = all_d_disp["balance_amount"].apply(lambda x: max(0.0, float(x)))
         st.dataframe(all_d_disp, use_container_width=True)
@@ -1083,48 +1116,46 @@ elif selected_tab == "4. Distributor payments":
 # TAB 5: 5. Expendature (ONLY CASH TRANSACTIONS — NO PHONEPE)
 # =============================================================================
 elif selected_tab == "5. Expendature":
-    st.subheader("💸 5. Expendature (రోజువారీ ఖర్చులు — Only Cash)")
-    st.info("ℹ️ గమనిక: ఈ విభాగంలో కేవలం **Cash** ద్వారా చేసిన ఖర్చులు మాత్రమే నమోదు చేయబడతాయి.")
+    st.subheader("💸 5. Expendature (ఖర్చులు / Daily Cash Expenditure)")
+    st.info("ℹ️ గమనిక: ఈ విభాగంలో క్యాష్ ఖర్చులు మాత్రమే నమోదు అవుతాయి / Note: Only Cash expenses are recorded here.")
 
     c1, c2 = st.columns(2)
     with c1:
-        exp_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
-        exp_category = st.selectbox("ఖర్చు రకం (Category)", [
-            "టీ / టిఫిన్ / భోజనం",
-            "కవర్లు / స్టేషనరీ / ప్రింటింగ్",
-            "క్లీనింగ్ / మెయింటెనెన్స్",
-            "ఆటో / రవాణా ఖర్చులు",
-            "కరెంట్ / ఇంటర్నెట్ బిల్లు",
-            "స్టాఫ్ అడ్వాన్స్ / ఇతర ఖర్చులు"
+        exp_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
+        exp_category = st.selectbox("ఖర్చు రకం / Expense Category", [
+            "టీ & టిఫిన్ / Tea & Tiffin",
+            "కవర్లు & స్టేషనరీ / Covers & Stationery",
+            "క్లీనింగ్ & మెయింటెనెన్స్ / Cleaning & Maintenance",
+            "రవాణా / Transport & Auto",
+            "కరెంట్ & ఇంటర్నెట్ / Electricity & Internet",
+            "ఇతర ఖర్చులు / Advance & Other Expenses"
         ])
     with c2:
-        exp_staff = st.selectbox("Staff Name", STAFF_NAMES, key="exp_staff")
-        exp_cash_amt = amount_input("Cash Expenditure Amount (క్యాష్ ఖర్చు మొత్తం ₹)*", key="exp_cash_amt")
+        exp_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="exp_staff")
+        exp_cash_amt = amount_input("క్యాష్ ఖర్చు మొత్తం / Cash Expenditure (₹)*", key="exp_cash_amt")
 
-    exp_notes = st.text_input("ఖర్చు వివరాలు (Description)*", placeholder="ఉదా: ఉదయం స్టాఫ్ టీ & టిఫిన్ ఖర్చు", key="exp_notes")
+    exp_notes = st.text_input("ఖర్చు వివరాలు / Expense Description*", placeholder="ఉదా: స్టాఫ్ టీ & టిఫిన్ / Ex: Staff Tea & Tiffin", key=_widget_key("exp_notes"))
 
     sel_iso = to_iso_date(exp_date)
     next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
 
-    e1, e2 = st.columns(2)
-    e1.metric("Entry ID", next_exp_id)
-    e2.metric("ఈ ఎంట్రీ Cash ఖర్చు", f"₹{exp_cash_amt:,.2f}")
+    st.metric("ఈ ఎంట్రీ క్యాష్ ఖర్చు / Current Cash Expense", f"₹{exp_cash_amt:,.2f}")
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_exp_clicked = st.button("💾 Cash Expenditure సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_exp")
+        save_exp_clicked = st.button("💾 ఖర్చు సేవ్ చేయండి / Save Cash Expenditure", type="primary", use_container_width=True, key="btn_save_exp")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_exp"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_exp"):
             reset_form_keys(["exp_cash_amt", "exp_notes"])
             st.rerun()
 
     if save_exp_clicked:
         if not exp_date:
-            st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
+            st.warning("దయచేసి తేదీ ఎంచుకోండి / Please select Date!")
         elif exp_cash_amt <= 0:
-            st.warning("దయచేసి క్యాష్ ఖర్చు మొత్తం (₹) ఎంటర్ చేయండి.")
+            st.warning("దయచేసి క్యాష్ ఖర్చు మొత్తం ఎంటర్ చేయండి / Please enter Cash amount.")
         else:
-            with st.spinner("ఖర్చు వివరాలు సేవ్ అవుతున్నాయి..."):
+            with st.spinner("ఖర్చు సేవ్ అవుతోంది / Saving expense..."):
                 res = call_backend({
                     "action": "add_expenditure",
                     "entry_id": next_exp_id,
@@ -1135,14 +1166,15 @@ elif selected_tab == "5. Expendature":
                     "notes": exp_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! ({next_exp_id}) — {format_ddmmyyyy(sel_iso)} | Cash ఖర్చు: ₹{exp_cash_amt:,.2f}")
+                    reset_form_keys(["exp_cash_amt", "exp_notes"])
+                    st.success(f"✅ సేవ్ అయింది / Saved! {format_ddmmyyyy(sel_iso)} | క్యాష్ ఖర్చు / Cash Expense: ₹{exp_cash_amt:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
 
     if not df_exp.empty:
-        st.markdown("#### 📜 ఇటీవలి Cash ఖర్చుల జాబితా")
-        disp_exp = sort_sequential_df(df_exp, "entry_id", ascending=True).copy()
+        st.markdown("#### 📜 క్యాష్ ఖర్చుల జాబితా / Cash Expenditure List")
+        disp_exp = sort_sequential_df(df_exp, "entry_id", ascending=True, prefix="EXP").copy()
         disp_exp["date"] = disp_exp["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_exp, use_container_width=True)
         render_delete_section(
@@ -1155,13 +1187,13 @@ elif selected_tab == "5. Expendature":
 # TAB 6: 6. Owner Handover
 # =============================================================================
 elif selected_tab == "6. Owner Handover":
-    st.subheader("🤝 6. Owner Handover (రోజువారీ క్యాష్ ట్యాలీ & ఓనర్ హ్యాండోవర్)")
+    st.subheader("🤝 6. Owner Handover (ఓనర్ హ్యాండోవర్ / Daily Cash Tally & Owner Handover)")
 
     c1, c2 = st.columns(2)
     with c1:
-        ho_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
+        ho_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
     with c2:
-        ho_staff = st.selectbox("Staff Name (హ్యాండోవర్ చేస్తున్న వారు)", STAFF_NAMES, key="ho_staff")
+        ho_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="ho_staff")
 
     sel_d_str = to_iso_date(ho_date)
     sel_ddmmyyyy = format_ddmmyyyy(sel_d_str)
@@ -1190,43 +1222,42 @@ elif selected_tab == "6. Owner Handover":
     total_phonepe_in = op_p + dr_p + ip_p
     total_cash_out = dist_c + exp_c
 
-    st.markdown(f"#### 📊 {sel_ddmmyyyy} తేదీ ఆటోమేటిక్ సారాంశం (Tabs 1 నుండి 5 వరకు)")
+    st.markdown(f"#### 📊 {sel_ddmmyyyy} సారాంశం / Auto Summary (Tabs 1–5)")
     s1, s2, s3, s4 = st.columns(4)
     s1.metric("OP Sale (Cash / PhonePe)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
     s2.metric("Dr Fees (Cash / PhonePe)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
     s3.metric("IP Sale (Cash / PhonePe)", f"₹{ip_c:,.0f} / ₹{ip_p:,.0f}")
-    s4.metric("ఖర్చులు + Dist (Cash)", f"₹{total_cash_out:,.0f}")
+    s4.metric("ఖర్చులు + Dist / Outflows (Cash)", f"₹{total_cash_out:,.0f}")
 
     st.divider()
     col_l, col_r = st.columns(2)
     with col_l:
-        opening_cash = amount_input("Opening Counter Cash (ఉదయం కౌంటర్ క్యాష్ ₹)", key="ho_open", default_val=suggested_open)
+        opening_cash = amount_input("ఓపెనింగ్ క్యాష్ / Opening Counter Cash (₹)", key="ho_open", default_val=suggested_open)
         expected_cash = opening_cash + total_cash_in - total_cash_out
-        st.info(f"🧮 **కౌంటర్‌లో ఉండాల్సిన క్యాష్ (Expected Cash):** ₹{expected_cash:,.2f}")
-        actual_cash = amount_input("Actual Cash in Counter (చేతిలో లెక్కించిన అసలు క్యాష్ ₹)", key="ho_actual", default_val=max(0.0, expected_cash))
+        st.info(f"🧮 **ఉండాల్సిన క్యాష్ / Expected Cash:** ₹{expected_cash:,.2f}")
+        actual_cash = amount_input("అసలు క్యాష్ / Actual Cash in Counter (₹)", key="ho_actual", default_val=max(0.0, expected_cash))
 
     with col_r:
-        handover_amt = amount_input("Owner Handover Cash (ఓనర్‌కు ఇస్తున్న క్యాష్ ₹)", key="ho_amt", default_val=max(0.0, actual_cash))
+        handover_amt = amount_input("ఓనర్‌కు ఇచ్చే క్యాష్ / Owner Handover Cash (₹)", key="ho_amt", default_val=max(0.0, actual_cash))
         retained_cash = actual_cash - handover_amt
-        st.success(f"🏦 **రేపటి కోసం కౌంటర్‌లో ఉంచే క్యాష్ (Retained Cash):** ₹{retained_cash:,.2f}")
-        ho_notes = st.text_input("హ్యాండోవర్ నోట్స్ / రిమార్క్స్", placeholder="ఉదా: ఓనర్ గారికి క్యాష్ అప్పగించబడింది", key="ho_notes")
+        st.success(f"🏦 **కౌంటర్‌లో ఉంచే క్యాష్ / Retained Cash:** ₹{retained_cash:,.2f}")
+        ho_notes = st.text_input("హ్యాండోవర్ నోట్స్ / Handover Notes", placeholder="ఉదా: ఓనర్‌కు క్యాష్ ఇచ్చాము / Ex: Handed over to owner", key=_widget_key("ho_notes"))
 
     cash_diff = actual_cash - expected_cash
     if cash_diff < 0:
-        st.error(f"⚠️ క్యాష్ తక్కువగా ఉంది (Shortage): ₹{cash_diff:,.2f}")
+        st.error(f"⚠️ క్యాష్ తక్కువ / Shortage: ₹{cash_diff:,.2f}")
     elif cash_diff > 0:
-        st.warning(f"ℹ️ క్యాష్ ఎక్కువగా ఉంది (Excess): +₹{cash_diff:,.2f}")
+        st.warning(f"ℹ️ క్యాష్ ఎక్కువ / Excess: +₹{cash_diff:,.2f}")
     else:
-        st.success("✅ క్యాష్ లెక్క 100% ఖచ్చితంగా సరిపోయింది (Tally Matched)!")
+        st.success("✅ క్యాష్ సరిపోయింది / Tally Matched 100%!")
 
     next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date)
-    st.metric("Entry ID", next_ho_id)
 
     b_save, b_reset = st.columns([3, 1])
     with b_save:
-        save_ho_clicked = st.button("💾 Owner Handover సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_ho")
+        save_ho_clicked = st.button("💾 హ్యాండోవర్ సేవ్ చేయండి / Save Owner Handover", type="primary", use_container_width=True, key="btn_save_ho")
     with b_reset:
-        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_ho"):
+        if st.button("🔄 రీసెట్ / Reset", use_container_width=True, key="btn_reset_ho"):
             reset_form_keys(["ho_open", "ho_actual", "ho_amt", "ho_notes"])
             st.rerun()
 
@@ -1386,7 +1417,12 @@ elif selected_tab == "7. Monthly Report":
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "6. Owner Handover", "Details": f"Handover: ₹{r['handover_to_owner']:,.0f} | Counter Retained: ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
 
     if unified_rows:
-        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=True).drop(columns=["Date_Sort"])
+        df_unified = pd.DataFrame(unified_rows)
+        def _u_key(r):
+            yr_n, seq_n, is_yr_seq = _extract_year_and_seq(r.get("ID", ""), r.get("Date_Sort", ""))
+            return (str(r.get("Date_Sort", "")), 0 if is_yr_seq else 1, yr_n, seq_n, str(r.get("ID", "")))
+        df_unified["_uk"] = df_unified.apply(_u_key, axis=1)
+        df_unified = df_unified.sort_values(by="_uk", ascending=True).drop(columns=["Date_Sort", "_uk"]).reset_index(drop=True)
         st.dataframe(df_unified, use_container_width=True)
         
         render_report_downloads(
