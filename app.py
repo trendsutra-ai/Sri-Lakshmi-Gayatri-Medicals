@@ -71,7 +71,7 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.6rem, 3.2vw, 2.75rem);
+        font-size: clamp(1.85rem, 3.5vw, 3.05rem);
         font-weight: 800;
         white-space: normal;
         word-break: break-word;
@@ -81,39 +81,71 @@ st.markdown("""
     .banner-subtitle {
         margin: 6px 0 0 0;
         color: #e0f2fe;
-        font-size: clamp(1.0rem, 1.55vw, 1.25rem);
+        font-size: clamp(1.12rem, 1.7vw, 1.4rem);
         font-weight: 600;
         letter-spacing: 0.4px;
     }
 
-    /* Smaller & cleaner Telugu text sizing across UI */
+    /* Telugu letters size unchanged; English letters size increased */
+    @font-face {
+        font-family: "EnBigger";
+        src: local("Segoe UI"), local("Arial"), local("Liberation Sans"), local("DejaVu Sans");
+        unicode-range: U+0000-007F, U+0080-024F, U+2000-206F, U+20A0-20CF;
+    }
+    @font-face {
+        font-family: "TeKeepSize";
+        src: local("Noto Sans Telugu"), local("Nirmala UI"), local("Kohinoor Telugu"), local("Arial Unicode MS");
+        unicode-range: U+0C00-0C7F;
+    }
+
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
         font-size: 0.84rem !important;
-        line-height: 1.38 !important;
+        line-height: 1.4 !important;
+    }
+    input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
+        font-family: "Segoe UI", Arial, sans-serif !important;
+        font-size: 0.98rem !important;
     }
     h1, .stMarkdown h1 {
-        font-size: 1.35rem !important;
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
+        font-size: 1.45rem !important;
     }
     h2, .stMarkdown h2 {
-        font-size: 1.15rem !important;
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
+        font-size: 1.22rem !important;
     }
     h3, .stMarkdown h3, [data-testid="stSubheader"] {
-        font-size: 1.02rem !important;
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
+        font-size: 1.06rem !important;
         font-weight: 700 !important;
     }
     h4, .stMarkdown h4 {
-        font-size: 0.92rem !important;
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
+        font-size: 0.96rem !important;
         font-weight: 700 !important;
     }
     [data-testid="stMetricLabel"] {
-        font-size: 0.78rem !important;
+        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
+        font-size: 0.84rem !important;
     }
 
-    /* 7 Tabs Radio Pills Styling */
+    /* 7 Tabs Radio Pills Styling - Centered below Banner */
+    [data-testid="stRadio"] > label {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
+        text-align: center !important;
+        font-weight: 700 !important;
+        margin-bottom: 6px !important;
+    }
     div[role="radiogroup"] {
         flex-wrap: wrap;
+        justify-content: center !important;
+        align-items: center !important;
+        margin: 0 auto !important;
         gap: 8px;
         background-color: rgba(13, 148, 136, 0.06);
         padding: 10px;
@@ -336,10 +368,37 @@ def build_excel_bytes(sheets_dict, summary_rows=None):
     output.seek(0)
     return output.getvalue()
 
+def append_grand_total_row(df: pd.DataFrame) -> pd.DataFrame:
+    """న్యూమరిక్ కాలమ్స్ మొత్తాలతో చివరలో GRAND TOTAL రో చేరుస్తుంది."""
+    if df is None or df.empty:
+        return df
+    clean_df = df.drop(columns=[c for c in ["_dt", "Date_Sort"] if c in df.columns]).copy()
+    num_cols = [
+        c for c in clean_df.columns
+        if pd.api.types.is_numeric_dtype(clean_df[c])
+        and any(k in c.lower() for k in ["cash", "phonepe", "total", "amount", "paid", "balance", "handover", "retained", "expected", "actual", "opening"])
+    ]
+    if not num_cols:
+        return clean_df
+    total_row = {col: "" for col in clean_df.columns}
+    label_col = clean_df.columns[0]
+    total_row[label_col] = "GRAND TOTAL"
+    for col in num_cols:
+        total_row[col] = round(float(pd.to_numeric(clean_df[col], errors="coerce").fillna(0.0).sum()), 2)
+    return pd.concat([clean_df, pd.DataFrame([total_row])], ignore_index=True)
+
 def render_report_downloads(prefix_key, filename_base, df, summary_rows=None):
-    """CSV మరియు వీలైతే Excel (.xlsx) డౌన్‌లోడ్ బటన్లు చూపిస్తుంది."""
-    csv_bytes = df.drop(columns=[c for c in ["_dt", "Date_Sort"] if c in df.columns]).to_csv(index=False).encode("utf-8-sig") if (df is not None and not df.empty) else "No records found\n".encode("utf-8-sig")
-    xlsx_bytes = build_excel_bytes({filename_base[:28]: df}, summary_rows=summary_rows)
+    """CSV మరియు వీలైతే Excel (.xlsx) డౌన్‌లోడ్ బటన్లు చూపిస్తుంది (Grand Total తో)."""
+    df_with_gt = append_grand_total_row(df) if (df is not None and not df.empty) else None
+    csv_bytes = df_with_gt.to_csv(index=False).encode("utf-8-sig") if (df_with_gt is not None and not df_with_gt.empty) else "No records found\n".encode("utf-8-sig")
+    xlsx_sheets = {filename_base[:28]: df_with_gt if df_with_gt is not None else df}
+    xlsx_summary = list(summary_rows) if summary_rows else None
+    if xlsx_summary:
+        gt_sum = sum(float(r.get("Amount (₹)", 0.0)) for r in xlsx_summary if "Total" in str(r.get("Metric", "")) or "Grand" in str(r.get("Metric", "")))
+        if gt_sum == 0.0:
+            gt_sum = sum(float(r.get("Amount (₹)", 0.0)) for r in xlsx_summary)
+        xlsx_summary.append({"Period": "Overall", "Metric": "GRAND TOTAL", "Amount (₹)": round(gt_sum, 2)})
+    xlsx_bytes = build_excel_bytes(xlsx_sheets, summary_rows=xlsx_summary)
     if xlsx_bytes is not None:
         c1, c2 = st.columns(2)
         c1.download_button(
@@ -493,6 +552,37 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
         _show_metrics(m_rows)
         render_report_downloads(f"{tab_key}_m_{sel_ym}", f"{tab_key}_Monthly_{sel_ym}", m_sub, m_rows)
 
+
+def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "entry_id", target_date_obj=None) -> str:
+    """సంవత్సరం ముందుగా వచ్చేలా వరుస క్రమంలో Entry ID రూపొందిస్తుంది (ఉదా: OP-202601, OP-202602)."""
+    yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
+    p = str(prefix).strip().upper()
+    max_seq = 0
+    if df is not None and not df.empty and id_col in df.columns:
+        for raw_id in df[id_col].dropna().astype(str):
+            s = raw_id.strip().upper()
+            digits = "".join(ch for ch in s if ch.isdigit())
+            if s.startswith(f"{p}-") and len(digits) >= 6:
+                yr_part = digits[:4]
+                seq_part = digits[4:]
+                if yr_part.isdigit() and int(yr_part) == yr and seq_part.isdigit():
+                    max_seq = max(max_seq, int(seq_part))
+    return f"{p}-{yr}{max_seq + 1:02d}"
+
+def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True) -> pd.DataFrame:
+    """Entry ID / Date ఆధారంగా వరుస క్రమంలో (01, 02...) డేటాఫ్రేమ్‌ను అమరుస్తుంది."""
+    if df is None or df.empty:
+        return df
+    out = df.copy()
+    def _sort_key(row):
+        eid = str(row.get(id_col, "")).strip().upper()
+        digits = "".join(ch for ch in eid if ch.isdigit())
+        seq_num = int(digits) if digits.isdigit() else 10**18
+        return (str(row.get("date", "")), seq_num, eid)
+    out["_seq_sort"] = out.apply(_sort_key, axis=1)
+    out = out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"])
+    return out
+
 # -----------------------------------------------------------------------------
 # 5. FETCH LIVE DATA FROM GOOGLE SHEETS
 # -----------------------------------------------------------------------------
@@ -562,11 +652,10 @@ if selected_tab == "1. OP Sale":
     prev_op_today = float(df_op[df_op["date"].astype(str) == sel_iso]["total"].sum()) if not df_op.empty else 0.0
     updated_op_today = prev_op_today + op_total
 
-    m1, m2, m3, m4 = st.columns(4)
+    m1, m2, m3 = st.columns(3)
     m1.metric("ప్రస్తుత Cash", f"₹{op_cash:,.2f}")
     m2.metric("ప్రస్తుత PhonePe", f"₹{op_phonepe:,.2f}")
     m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{op_total:,.2f}")
-    m4.metric(f"{format_ddmmyyyy(sel_iso)} అప్‌డేట్ టోటల్", f"₹{updated_op_today:,.2f}", delta=f"+₹{op_total:,.2f}" if op_total > 0 else None)
 
     if st.button("💾 OP Sale సేవ్ చేయండి", type="primary", use_container_width=True):
         if not op_date:
@@ -575,8 +664,10 @@ if selected_tab == "1. OP Sale":
             st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
         else:
             with st.spinner("సేవ్ అవుతోంది..."):
+                next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
                 res = call_backend({
                     "action": "add_op_sale",
+                    "entry_id": next_op_id,
                     "date": sel_iso,
                     "staff_name": op_staff,
                     "cash": op_cash,
@@ -592,7 +683,7 @@ if selected_tab == "1. OP Sale":
 
     if not df_op.empty:
         st.markdown("#### 📜 ఇటీవలి OP Sale ఎంట్రీలు")
-        disp_op = df_op.sort_values(by="entry_id", ascending=False).copy()
+        disp_op = sort_sequential_df(df_op, "entry_id", ascending=True).copy()
         disp_op["date"] = disp_op["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_op, use_container_width=True)
         render_delete_section(
@@ -635,8 +726,10 @@ elif selected_tab == "2. Dr Fees":
             st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
         else:
             with st.spinner("సేవ్ అవుతోంది..."):
+                next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", dr_date)
                 res = call_backend({
                     "action": "add_dr_fee",
+                    "entry_id": next_dr_id,
                     "date": sel_iso,
                     "staff_name": dr_staff,
                     "doctor_name": dr_name,
@@ -653,7 +746,7 @@ elif selected_tab == "2. Dr Fees":
 
     if not df_dr.empty:
         st.markdown("#### 📜 ఇటీవలి Dr Fees ఎంట్రీలు")
-        disp_dr = df_dr.sort_values(by="entry_id", ascending=False).copy()
+        disp_dr = sort_sequential_df(df_dr, "entry_id", ascending=True).copy()
         disp_dr["date"] = disp_dr["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_dr, use_container_width=True)
         render_delete_section(
@@ -774,8 +867,10 @@ elif selected_tab == "3. IP Sale":
             st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
         else:
             with st.spinner("IP Sale సేవ్ అవుతోంది..."):
+                next_ip_id = generate_sequential_entry_id("IP", df_ip, "entry_id", ip_entry_date)
                 res = call_backend({
                     "action": "add_ip_sale",
+                    "entry_id": next_ip_id,
                     "date": to_iso_date(ip_entry_date),
                     "staff_name": ip_staff,
                     "patient_name": patient_name.strip(),
@@ -798,7 +893,7 @@ elif selected_tab == "3. IP Sale":
 
     if not df_ip.empty:
         st.markdown("#### 📋 అన్ని IP పేషెంట్ల బిల్లు & బ్యాలెన్స్ హిస్టరీ")
-        disp_ip = df_ip.sort_values(by="entry_id", ascending=False).copy()
+        disp_ip = sort_sequential_df(df_ip, "entry_id", ascending=True).copy()
         disp_ip["date"] = disp_ip["date"].apply(format_ddmmyyyy)
         disp_ip["admit_date"] = disp_ip["admit_date"].apply(format_ddmmyyyy)
         disp_ip["discharge_date"] = disp_ip["discharge_date"].apply(format_ddmmyyyy)
@@ -901,8 +996,11 @@ elif selected_tab == "4. Distributor payments":
             if dist_name not in st.session_state["custom_distributors"]:
                 st.session_state["custom_distributors"].append(dist_name)
             with st.spinner("సేవ్ అవుతోంది..."):
+                next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
                 res = call_backend({
                     "action": "add_dist_txn",
+                    "txn_id": next_dist_id,
+                    "entry_id": next_dist_id,
                     "date": to_iso_date(d_date),
                     "staff_name": d_staff,
                     "distributor_name": dist_name,
@@ -949,7 +1047,7 @@ elif selected_tab == "4. Distributor payments":
         }), use_container_width=True)
 
         st.markdown("#### 📜 అన్ని డిస్ట్రిబ్యూటర్ లావాదేవీల హిస్టరీ")
-        all_d_disp = df_dist.sort_values(by="txn_id", ascending=False).copy()
+        all_d_disp = sort_sequential_df(df_dist, "txn_id", ascending=True).copy()
         all_d_disp["date"] = all_d_disp["date"].apply(format_ddmmyyyy)
         all_d_disp["balance_amount"] = all_d_disp["balance_amount"].apply(lambda x: max(0.0, float(x)))
         st.dataframe(all_d_disp, use_container_width=True)
@@ -999,8 +1097,10 @@ elif selected_tab == "5. Expendature":
             st.warning("దయచేసి క్యాష్ ఖర్చు మొత్తం (₹) ఎంటర్ చేయండి.")
         else:
             with st.spinner("ఖర్చు వివరాలు సేవ్ అవుతున్నాయి..."):
+                next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
                 res = call_backend({
                     "action": "add_expenditure",
+                    "entry_id": next_exp_id,
                     "date": sel_iso,
                     "staff_name": exp_staff,
                     "category": exp_category,
@@ -1015,7 +1115,7 @@ elif selected_tab == "5. Expendature":
 
     if not df_exp.empty:
         st.markdown("#### 📜 ఇటీవలి Cash ఖర్చుల జాబితా")
-        disp_exp = df_exp.sort_values(by="entry_id", ascending=False).copy()
+        disp_exp = sort_sequential_df(df_exp, "entry_id", ascending=True).copy()
         disp_exp["date"] = disp_exp["date"].apply(format_ddmmyyyy)
         st.dataframe(disp_exp, use_container_width=True)
         render_delete_section(
@@ -1094,8 +1194,10 @@ elif selected_tab == "6. Owner Handover":
 
     if st.button("💾 Owner Handover సేవ్ చేయండి", type="primary", use_container_width=True):
         with st.spinner("హ్యాండోవర్ వివరాలు సేవ్ అవుతున్నాయి..."):
+            next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date)
             res = call_backend({
                 "action": "add_handover",
+                "entry_id": next_ho_id,
                 "date": sel_d_str,
                 "staff_name": ho_staff,
                 "opening_cash": opening_cash,
@@ -1212,6 +1314,13 @@ elif selected_tab == "7. Monthly Report":
         {"విభాగం (Category)": "3. IP Sale (Collections)", "Cash (₹)": tot_ip_c, "PhonePe (₹)": tot_ip_p, "మొత్తం (Total ₹)": tot_ip_c + tot_ip_p, "బ్యాలెన్స్ (Balance ₹)": tot_ip_bal},
         {"విభాగం (Category)": "4. Distributor Payments", "Cash (₹)": tot_dist_c, "PhonePe (₹)": tot_dist_p, "మొత్తం (Total ₹)": tot_dist_c + tot_dist_p, "బ్యాలెన్స్ (Balance ₹)": tot_dist_bal},
         {"విభాగం (Category)": "5. Expenditure (Only Cash)", "Cash (₹)": tot_exp_c, "PhonePe (₹)": 0.0, "మొత్తం (Total ₹)": tot_exp_c, "బ్యాలెన్స్ (Balance ₹)": 0.0},
+        {
+            "విభాగం (Category)": "GRAND TOTAL",
+            "Cash (₹)": tot_op_c + tot_dr_c + tot_ip_c + tot_dist_c + tot_exp_c,
+            "PhonePe (₹)": tot_op_p + tot_dr_p + tot_ip_p + tot_dist_p,
+            "మొత్తం (Total ₹)": (tot_op_c + tot_op_p) + (tot_dr_c + tot_dr_p) + (tot_ip_c + tot_ip_p) + (tot_dist_c + tot_dist_p) + tot_exp_c,
+            "బ్యాలెన్స్ (Balance ₹)": tot_ip_bal + tot_dist_bal,
+        },
     ])
     st.dataframe(breakdown_df, use_container_width=True)
 
@@ -1240,7 +1349,7 @@ elif selected_tab == "7. Monthly Report":
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "6. Owner Handover", "Details": f"Handover: ₹{r['handover_to_owner']:,.0f} | Counter Retained: ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
 
     if unified_rows:
-        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=False).drop(columns=["Date_Sort"])
+        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=True).drop(columns=["Date_Sort"])
         st.dataframe(df_unified, use_container_width=True)
         
         render_report_downloads(
@@ -1251,12 +1360,12 @@ elif selected_tab == "7. Monthly Report":
         )
         full_wb = build_excel_bytes(
             {
-                "1_OP_Sale": f_op,
-                "2_Dr_Fees": f_dr,
-                "3_IP_Sale": f_ip,
-                "4_Distributor": f_dist,
-                "5_Expendature": f_exp,
-                "6_Handover": f_ho,
+                "1_OP_Sale": append_grand_total_row(f_op),
+                "2_Dr_Fees": append_grand_total_row(f_dr),
+                "3_IP_Sale": append_grand_total_row(f_ip),
+                "4_Distributor": append_grand_total_row(f_dist),
+                "5_Expendature": append_grand_total_row(f_exp),
+                "6_Handover": append_grand_total_row(f_ho),
             },
             summary_rows=breakdown_df.to_dict("records"),
         )
