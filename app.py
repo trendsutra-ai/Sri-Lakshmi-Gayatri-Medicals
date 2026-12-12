@@ -7,12 +7,16 @@ import os
 from datetime import date, datetime
 from google import genai
 
+from PIL import Image
+
 # -----------------------------------------------------------------------------
 # 1. PAGE CONFIG
 # -----------------------------------------------------------------------------
+favicon_img = Image.open("logo.png") if os.path.exists("logo.png") else "🏥"
+
 st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Accounts & Expenditure",
-    page_icon="🏥",
+    page_icon=favicon_img,
     layout="wide",
     initial_sidebar_state="collapsed"
 )
