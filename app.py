@@ -309,38 +309,218 @@ def to_num(df, cols):
             df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
     return df
 
-def render_delete_section(sheet_name: str, df: pd.DataFrame, id_col: str, label_builder):
-    """ఏ ట్యాబ్ నుండైనా తప్పు ఎంట్రీని Google Sheet నుండి కూడా డిలీట్ చేసే విభాగం"""
-    if df.empty or id_col not in df.columns:
+def _update_row_in_sheet(sheet_name: str, raw_row: dict, updates: dict, id_col: str, add_action: str):
+    """Google Sheet లో రోను అప్‌డేట్ చేస్తుంది (update_entry ఉంటే అది, లేదంటే delete_entry + add_action ద్వారా)."""
+    merged = dict(raw_row)
+    merged.update(updates)
+    # 1. Try direct update_entry if backend supports it
+    res_up = call_backend({
+        "action": "update_entry",
+        "sheet_name": sheet_name,
+        "entry_id": str(raw_row.get(id_col, "")).strip(),
+        "id_col": id_col,
+        "data": merged,
+        **merged,
+    })
+    if res_up.get("status") == "success":
+        return res_up
+    # 2. Fallback: delete old row in Google Sheet and re-append updated row with same ID
+    res_del = call_backend({
+        "action": "delete_entry",
+        "sheet_name": sheet_name,
+        "entry_id": str(raw_row.get(id_col, "")).strip(),
+    })
+    if res_del.get("status") != "success":
+        return res_del
+    add_payload = {"action": add_action, **merged}
+    if id_col == "txn_id":
+        add_payload["txn_id"] = merged.get("txn_id", "")
+        add_payload["entry_id"] = merged.get("txn_id", "")
+    return call_backend(add_payload)
+
+def render_editable_entries_table(
+    tab_key: str,
+    sheet_name: str,
+    raw_df: pd.DataFrame,
+    id_col: str,
+    prefix: str,
+    add_action: str,
+    editable_fields: list,
+    recalc_fn=None,
+):
+    """
+    టేబుల్ లోని notes స్థానంలో Edit / Save / Delete ఆప్షన్లతో వరుసల జాబితా చూపిస్తుంది.
+    మార్పులు చేసి Save నొక్కితే Google Sheet + Totals వెంటనే అప్‌డేట్ అవుతాయి.
+    """
+    if raw_df is None or raw_df.empty:
         return
-    with st.expander("🗑️ తప్పు ఎంట్రీని తొలగించండి (Delete Wrong Entry from App & Google Sheet)"):
-        df_rev = df.iloc[::-1].copy()
-        options_map = {}
-        for _, r in df_rev.iterrows():
-            eid = str(r.get(id_col, "")).strip()
-            if eid:
-                options_map[label_builder(r)] = eid
-        if not options_map:
-            st.info("తొలగించడానికి ఎంట్రీ ఐడీలు లేవు.")
-            return
-        sel_label = st.selectbox("తొలగించాల్సిన ఎంట్రీని ఎంచుకోండి:", list(options_map.keys()), key=f"del_sel_{sheet_name}")
-        target_id = options_map[sel_label]
-        confirm_del = st.checkbox(f"అవును, ఈ ఎంట్రీని ({target_id}) Google Sheet నుండి శాశ్వతంగా తొలగించండి", key=f"del_chk_{sheet_name}")
-        if st.button("🗑️ Delete Entry", type="secondary", key=f"del_btn_{sheet_name}"):
-            if not confirm_del:
-                st.warning("దయచేసి ముందుగా పై చెక్‌బాక్స్ టిక్ చేయండి.")
+
+    disp_df = sort_sequential_df(raw_df, id_col, ascending=True, prefix=prefix).copy()
+    raw_sorted = sort_sequential_df(raw_df, id_col, ascending=True, prefix="").copy()
+
+    # Recompute balance_amount safely for display
+    if "balance_amount" in disp_df.columns:
+        disp_df["balance_amount"] = disp_df["balance_amount"].apply(lambda x: max(0.0, float(x)))
+
+    edit_state_key = f"editing_row_{tab_key}"
+    editing_real_id = st.session_state.get(edit_state_key, None)
+
+    # Columns to show before the Actions column (notes స్థానంలో Actions)
+    base_cols = [c for c in disp_df.columns if c not in ("notes", "_seq_sort")]
+    col_weights = []
+    for c in base_cols:
+        if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
+            col_weights.append(1.1)
+        elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category"):
+            col_weights.append(1.5)
+        else:
+            col_weights.append(1.05)
+    # Actions column (in place of notes)
+    col_weights.append(1.85)
+
+    # Table Header
+    hdr_cols = st.columns(col_weights)
+    for idx_c, c in enumerate(base_cols):
+        hdr_cols[idx_c].markdown(f"**{c}**")
+    hdr_cols[-1].markdown("**Actions (notes / Edit / Save / Delete)**")
+    st.markdown("<hr style='margin:4px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
+
+    for r_idx in range(len(disp_df)):
+        row_disp = disp_df.iloc[r_idx]
+        row_raw = raw_sorted.iloc[r_idx].to_dict()
+        real_id = str(row_raw.get(id_col, "")).strip()
+        is_editing = (editing_real_id == real_id and real_id != "")
+
+        row_cols = st.columns(col_weights)
+        for idx_c, c in enumerate(base_cols):
+            val = row_disp[c]
+            if c in ("date", "admit_date", "discharge_date"):
+                val_str = format_ddmmyyyy(val)
+            elif isinstance(val, (int, float)) and c not in (id_col, "ip_num", "room_num", "bill_no"):
+                val_str = f"₹{float(val):,.2f}"
             else:
-                with st.spinner("Google Sheet నుండి తొలగించబడుతోంది..."):
-                    res = call_backend({
+                val_str = str(val)
+            row_cols[idx_c].write(val_str)
+
+        with row_cols[-1]:
+            note_txt = str(row_raw.get("notes", "") or "").strip()
+            if note_txt:
+                st.caption(f"📝 {note_txt}")
+            b1, b2, b3 = st.columns(3)
+            with b1:
+                if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", use_container_width=True):
+                    st.session_state[edit_state_key] = real_id
+                    st.rerun()
+            with b2:
+                save_inline_clicked = st.button(
+                    "💾 Save",
+                    key=f"sv_btn_{tab_key}_{r_idx}_{real_id}",
+                    type="primary" if is_editing else "secondary",
+                    disabled=not is_editing,
+                    use_container_width=True,
+                )
+            with b3:
+                del_inline_clicked = st.button(
+                    "🗑️ Delete",
+                    key=f"dl_btn_{tab_key}_{r_idx}_{real_id}",
+                    use_container_width=True,
+                )
+
+        if del_inline_clicked:
+            if not real_id:
+                st.warning("Entry ID కనబడలేదు / Entry ID missing.")
+            else:
+                with st.spinner("తొలగించబడుతోంది / Deleting..."):
+                    res_d = call_backend({
                         "action": "delete_entry",
                         "sheet_name": sheet_name,
-                        "entry_id": target_id
+                        "entry_id": real_id,
                     })
-                    if res.get("status") == "success":
-                        st.success(res.get("message", "ఎంట్రీ తొలగించబడింది!"))
+                    if res_d.get("status") == "success":
+                        if st.session_state.get(edit_state_key) == real_id:
+                            st.session_state[edit_state_key] = None
+                        st.success(f"✅ తొలగించబడింది / Deleted ({row_disp[id_col]})!")
                         st.rerun()
                     else:
-                        st.error(res.get("message"))
+                        st.error(res_d.get("message"))
+
+        if is_editing:
+            with st.container(border=True):
+                st.markdown(f"**✏️ ఎంట్రీ సవరణ / Edit Entry: `{row_disp[id_col]}`**")
+                ed_cols = st.columns(min(4, max(2, len(editable_fields))))
+                updated_vals = {}
+                for f_i, f_spec in enumerate(editable_fields):
+                    fname = f_spec["name"]
+                    flabel = f_spec["label"]
+                    ftype = f_spec.get("type", "text")
+                    cur_val = row_raw.get(fname, "")
+                    with ed_cols[f_i % len(ed_cols)]:
+                        if ftype == "float":
+                            updated_vals[fname] = st.number_input(
+                                flabel,
+                                min_value=0.0,
+                                value=max(0.0, float(cur_val or 0.0)),
+                                step=10.0,
+                                format="%.2f",
+                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                            )
+                        elif ftype == "select":
+                            opts = f_spec.get("options", [])
+                            if str(cur_val) and str(cur_val) not in opts:
+                                opts = [str(cur_val)] + list(opts)
+                            idx_opt = opts.index(str(cur_val)) if str(cur_val) in opts else 0
+                            updated_vals[fname] = st.selectbox(
+                                flabel,
+                                opts,
+                                index=idx_opt,
+                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                            )
+                        elif ftype == "date":
+                            try:
+                                d_init = datetime.strptime(str(cur_val)[:10], "%Y-%m-%d").date()
+                            except Exception:
+                                d_init = date.today()
+                            d_picked = st.date_input(
+                                flabel,
+                                value=d_init,
+                                format="DD/MM/YYYY",
+                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                            )
+                            updated_vals[fname] = to_iso_date(d_picked)
+                        else:
+                            updated_vals[fname] = st.text_input(
+                                flabel,
+                                value=str(cur_val or ""),
+                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                            )
+
+                c_sv2, c_cn2 = st.columns([2, 1])
+                with c_sv2:
+                    save_box_clicked = st.button(
+                        "💾 మార్పులు సేవ్ చేయండి / Save Changes",
+                        type="primary",
+                        use_container_width=True,
+                        key=f"ed_box_sv_{tab_key}_{real_id}",
+                    )
+                with c_cn2:
+                    if st.button("✖️ రద్దు / Cancel", use_container_width=True, key=f"ed_box_cn_{tab_key}_{real_id}"):
+                        st.session_state[edit_state_key] = None
+                        st.rerun()
+
+                if save_inline_clicked or save_box_clicked:
+                    final_updates = dict(updated_vals)
+                    if recalc_fn is not None:
+                        final_updates = recalc_fn(row_raw, final_updates)
+                    with st.spinner("అప్‌డేట్ అవుతోంది / Updating..."):
+                        res_u = _update_row_in_sheet(sheet_name, row_raw, final_updates, id_col, add_action)
+                        if res_u.get("status") == "success":
+                            st.session_state[edit_state_key] = None
+                            st.success(f"✅ అప్‌డేట్ అయింది / Updated ({row_disp[id_col]})!")
+                            st.rerun()
+                        else:
+                            st.error(res_u.get("message"))
+        elif save_inline_clicked:
+            st.info("ముందుగా ✏️ Edit నొక్కి మార్పులు చేయండి / Click Edit first.")
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     """ఒకటి లేదా అంతకంటే ఎక్కువ డేటా టేబుళ్లను Excel (.xlsx) ఫైల్ బైట్స్‌గా మారుస్తుంది."""
@@ -716,12 +896,21 @@ if selected_tab == "1. OP Sale":
 
     if not df_op.empty:
         st.markdown("#### 📜 OP Sale ఎంట్రీలు / OP Sale Entries")
-        disp_op = sort_sequential_df(df_op, "entry_id", ascending=True, prefix="OP").copy()
-        disp_op["date"] = disp_op["date"].apply(format_ddmmyyyy)
-        st.dataframe(disp_op, use_container_width=True)
-        render_delete_section(
-            "OP_Sales", df_op, "entry_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | Cash: ₹{r['cash']:,.0f} | PhonePe: ₹{r['phonepe']:,.0f} | Total: ₹{r['total']:,.0f} ({r['entry_id']})"
+        render_editable_entries_table(
+            tab_key="op",
+            sheet_name="OP_Sales",
+            raw_df=df_op,
+            id_col="entry_id",
+            prefix="OP",
+            add_action="add_op_sale",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "cash", "label": "క్యాష్ / Cash (₹)", "type": "float"},
+                {"name": "phonepe", "label": "ఫోన్‌పే / PhonePe (₹)", "type": "float"},
+                {"name": "notes", "label": "వివరాలు / Notes", "type": "text"},
+            ],
+            recalc_fn=lambda orig, upd: {**upd, "total": float(upd.get("cash", 0.0)) + float(upd.get("phonepe", 0.0))},
         )
     render_tab_daily_monthly_reports("op", "1. OP Sale", df_op, op_date, mode="cash_upi")
 
@@ -785,12 +974,22 @@ elif selected_tab == "2. Dr Fees":
 
     if not df_dr.empty:
         st.markdown("#### 📜 Dr Fees ఎంట్రీలు / Dr Fees Entries")
-        disp_dr = sort_sequential_df(df_dr, "entry_id", ascending=True, prefix="DR").copy()
-        disp_dr["date"] = disp_dr["date"].apply(format_ddmmyyyy)
-        st.dataframe(disp_dr, use_container_width=True)
-        render_delete_section(
-            "Dr_Fees", df_dr, "entry_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | {r.get('doctor_name','Dr')} | Cash: ₹{r['cash']:,.0f} | PhonePe: ₹{r['phonepe']:,.0f} ({r['entry_id']})"
+        render_editable_entries_table(
+            tab_key="dr",
+            sheet_name="Dr_Fees",
+            raw_df=df_dr,
+            id_col="entry_id",
+            prefix="DR",
+            add_action="add_dr_fee",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "doctor_name", "label": "డాక్టర్ పేరు / Doctor Name", "type": "text"},
+                {"name": "cash", "label": "క్యాష్ / Cash (₹)", "type": "float"},
+                {"name": "phonepe", "label": "ఫోన్‌పే / PhonePe (₹)", "type": "float"},
+                {"name": "notes", "label": "వివరాలు / Notes", "type": "text"},
+            ],
+            recalc_fn=lambda orig, upd: {**upd, "total": float(upd.get("cash", 0.0)) + float(upd.get("phonepe", 0.0))},
         )
     render_tab_daily_monthly_reports("dr", "2. Dr Fees", df_dr, dr_date, mode="cash_upi")
 
@@ -939,15 +1138,33 @@ elif selected_tab == "3. IP Sale":
 
     if not df_ip.empty:
         st.markdown("#### 📋 అన్ని IP పేషెంట్ల హిస్టరీ / All IP Patient Bills & Balances")
-        disp_ip = sort_sequential_df(df_ip, "entry_id", ascending=True, prefix="IP").copy()
-        disp_ip["date"] = disp_ip["date"].apply(format_ddmmyyyy)
-        disp_ip["admit_date"] = disp_ip["admit_date"].apply(format_ddmmyyyy)
-        disp_ip["discharge_date"] = disp_ip["discharge_date"].apply(format_ddmmyyyy)
-        disp_ip["balance_amount"] = disp_ip["balance_amount"].apply(lambda x: max(0.0, float(x)))
-        st.dataframe(disp_ip, use_container_width=True)
-        render_delete_section(
-            "IP_Sales", df_ip, "entry_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['patient_name']} ({r['ip_num']}) | Paid: ₹{r['total_paid']:,.0f} ({r['entry_id']})"
+        def _recalc_ip(orig, upd):
+            bill = float(upd.get("total_amount", 0.0))
+            cp = float(upd.get("cash_paid", 0.0))
+            pp = float(upd.get("phonepe_paid", 0.0))
+            tp = cp + pp
+            bal = max(0.0, bill - tp)
+            return {**upd, "total_paid": tp, "balance_amount": bal}
+
+        render_editable_entries_table(
+            tab_key="ip",
+            sheet_name="IP_Sales",
+            raw_df=df_ip,
+            id_col="entry_id",
+            prefix="IP",
+            add_action="add_ip_sale",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "patient_name", "label": "పేషెంట్ / Patient Name", "type": "text"},
+                {"name": "ip_num", "label": "IP నంబర్ / IP No", "type": "text"},
+                {"name": "room_num", "label": "రూమ్ / Room No", "type": "text"},
+                {"name": "total_amount", "label": "బిల్లు మొత్తం / Bill (₹)", "type": "float"},
+                {"name": "cash_paid", "label": "క్యాష్ / Paid Cash (₹)", "type": "float"},
+                {"name": "phonepe_paid", "label": "ఫోన్‌పే / Paid PhonePe (₹)", "type": "float"},
+                {"name": "notes", "label": "వివరాలు / Notes", "type": "text"},
+            ],
+            recalc_fn=_recalc_ip,
         )
     render_tab_daily_monthly_reports("ip", "3. IP Sale", df_ip, ip_entry_date, mode="ip")
 
@@ -1101,14 +1318,32 @@ elif selected_tab == "4. Distributor payments":
         }), use_container_width=True)
 
         st.markdown("#### 📜 డిస్ట్రిబ్యూటర్ లావాదేవీలు / Distributor Transactions")
-        all_d_disp = sort_sequential_df(df_dist, "txn_id", ascending=True, prefix="DIST").copy()
-        all_d_disp["date"] = all_d_disp["date"].apply(format_ddmmyyyy)
-        all_d_disp["balance_amount"] = all_d_disp["balance_amount"].apply(lambda x: max(0.0, float(x)))
-        st.dataframe(all_d_disp, use_container_width=True)
+        def _recalc_dist(orig, upd):
+            stk = float(upd.get("stock_amount", 0.0))
+            pc = float(upd.get("paid_cash", 0.0))
+            pp = float(upd.get("paid_phonepe", 0.0))
+            tp = pc + pp
+            bal = max(0.0, stk - tp)
+            return {**upd, "total_paid": tp, "balance_amount": bal}
 
-        render_delete_section(
-            "Distributor_Ledger", df_dist, "txn_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['distributor_name']} | Stock: ₹{r['stock_amount']:,.0f} | Paid: ₹{r['total_paid']:,.0f} ({r['txn_id']})"
+        render_editable_entries_table(
+            tab_key="dist",
+            sheet_name="Distributor_Ledger",
+            raw_df=df_dist,
+            id_col="txn_id",
+            prefix="DIST",
+            add_action="add_dist_txn",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "distributor_name", "label": "డిస్ట్రిబ్యూటర్ / Distributor", "type": "text"},
+                {"name": "bill_no", "label": "బిల్ నంబర్ / Bill No", "type": "text"},
+                {"name": "stock_amount", "label": "స్టాక్ / Stock (₹)", "type": "float"},
+                {"name": "paid_cash", "label": "క్యాష్ / Paid Cash (₹)", "type": "float"},
+                {"name": "paid_phonepe", "label": "ఫోన్‌పే / Paid PhonePe (₹)", "type": "float"},
+                {"name": "notes", "label": "వివరాలు / Notes", "type": "text"},
+            ],
+            recalc_fn=_recalc_dist,
         )
     render_tab_daily_monthly_reports("dist", "4. Distributor Payments", df_dist, d_date, mode="dist")
 
@@ -1174,12 +1409,29 @@ elif selected_tab == "5. Expendature":
 
     if not df_exp.empty:
         st.markdown("#### 📜 క్యాష్ ఖర్చుల జాబితా / Cash Expenditure List")
-        disp_exp = sort_sequential_df(df_exp, "entry_id", ascending=True, prefix="EXP").copy()
-        disp_exp["date"] = disp_exp["date"].apply(format_ddmmyyyy)
-        st.dataframe(disp_exp, use_container_width=True)
-        render_delete_section(
-            "Expenditures", df_exp, "entry_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['category']} | ₹{r['cash_amount']:,.0f} ({r['entry_id']})"
+        exp_cats = [
+            "టీ & టిఫిన్ / Tea & Tiffin",
+            "కవర్లు & స్టేషనరీ / Covers & Stationery",
+            "క్లీనింగ్ & మెయింటెనెన్స్ / Cleaning & Maintenance",
+            "రవాణా / Transport & Auto",
+            "కరెంట్ & ఇంటర్నెట్ / Electricity & Internet",
+            "ఇతర ఖర్చులు / Advance & Other Expenses",
+        ]
+        render_editable_entries_table(
+            tab_key="exp",
+            sheet_name="Expenditures",
+            raw_df=df_exp,
+            id_col="entry_id",
+            prefix="EXP",
+            add_action="add_expenditure",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "category", "label": "ఖర్చు రకం / Category", "type": "select", "options": exp_cats},
+                {"name": "cash_amount", "label": "క్యాష్ ఖర్చు / Cash Amount (₹)", "type": "float"},
+                {"name": "notes", "label": "వివరాలు / Notes", "type": "text"},
+            ],
+            recalc_fn=None,
         )
     render_tab_daily_monthly_reports("exp", "5. Expendature", df_exp, exp_date, mode="exp")
 
@@ -1308,9 +1560,27 @@ elif selected_tab == "6. Owner Handover":
     st.code(wa_msg, language="text")
 
     if not df_handover.empty:
-        render_delete_section(
-            "Owner_Handovers", df_handover, "entry_id",
-            lambda r: f"{format_ddmmyyyy(r['date'])} | Handover: ₹{r['handover_to_owner']:,.0f} | Retained: ₹{r['retained_in_counter']:,.0f} ({r['entry_id']})"
+        st.markdown("#### 📜 Owner Handover ఎంట్రీలు / Owner Handover Entries")
+        def _recalc_ho(orig, upd):
+            act = float(upd.get("actual_cash", 0.0))
+            ho_a = float(upd.get("handover_to_owner", 0.0))
+            return {**upd, "retained_in_counter": act - ho_a}
+
+        render_editable_entries_table(
+            tab_key="ho",
+            sheet_name="Owner_Handovers",
+            raw_df=df_handover,
+            id_col="entry_id",
+            prefix="HO",
+            add_action="add_handover",
+            editable_fields=[
+                {"name": "date", "label": "తేదీ / Date", "type": "date"},
+                {"name": "staff_name", "label": "సిబ్బంది / Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "actual_cash", "label": "అసలు క్యాష్ / Actual Cash (₹)", "type": "float"},
+                {"name": "handover_to_owner", "label": "ఓనర్‌కు క్యాష్ / Handover (₹)", "type": "float"},
+                {"name": "notes", "label": "నోట్స్ / Notes", "type": "text"},
+            ],
+            recalc_fn=_recalc_ho,
         )
     render_tab_daily_monthly_reports("handover", "6. Owner Handover", df_handover, ho_date, mode="handover")
 
