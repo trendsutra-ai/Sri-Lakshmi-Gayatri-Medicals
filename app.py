@@ -318,7 +318,7 @@ def build_excel_bytes(sheets_dict, summary_rows=None):
 
 def build_csv_bytes(df):
     if df is None or df.empty:
-        return "No records found
+    return "No records found
 ".encode("utf-8-sig")
     drop_cols = [c for c in ["_dt"] if c in df.columns]
     return df.drop(columns=drop_cols).to_csv(index=False).encode("utf-8-sig")
