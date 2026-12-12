@@ -172,10 +172,15 @@ st.markdown("""
         font-size: 1.04rem !important;
     }
     button[kind="secondary"] {
-        padding: 0.22rem 0.55rem !important;
-        font-size: 0.85rem !important;
-        min-height: 1.9rem !important;
-        line-height: 1.1 !important;
+        padding: 0.16rem 0.48rem !important;
+        font-size: 0.84rem !important;
+        min-height: 1.75rem !important;
+        line-height: 1.05 !important;
+        margin-top: 0px !important;
+        margin-bottom: 0px !important;
+    }
+    [data-testid="stHorizontalBlock"] {
+        gap: 0.45rem !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -363,6 +368,10 @@ def render_editable_entries_table(
 
     disp_df = sort_sequential_df(raw_df, id_col, ascending=True, prefix="").copy()
     raw_sorted = disp_df.copy()
+    if prefix and id_col in disp_df.columns:
+        for _i in range(len(disp_df)):
+            _d_s = str(disp_df.at[_i, "date"] if "date" in disp_df.columns else "")
+            disp_df.at[_i, id_col] = format_short_id(disp_df.at[_i, id_col], prefix=prefix, date_str=_d_s, idx_one_based=_i + 1)
 
     if "balance_amount" in disp_df.columns:
         disp_df["balance_amount"] = disp_df["balance_amount"].apply(lambda x: max(0.0, float(x)))
@@ -385,7 +394,7 @@ def render_editable_entries_table(
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"**{c}**")
     hdr_cols[-1].markdown("**Actions (Edit / Delete)**")
-    st.markdown("<hr style='margin:4px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.28;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
         row_disp = disp_df.iloc[r_idx]
@@ -700,6 +709,12 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
         if not d_sub.empty:
             d_disp = d_sub.copy()
             d_disp["date"] = d_disp["date"].apply(format_ddmmyyyy)
+            for _id_c, _pfx in [("entry_id", ""), ("txn_id", "DIST")]:
+                if _id_c in d_disp.columns:
+                    d_disp[_id_c] = [
+                        format_short_id(v, prefix=_pfx, date_str=str(d_sub.iloc[k].get("date", "")), idx_one_based=k + 1)
+                        for k, v in enumerate(d_disp[_id_c])
+                    ]
             if "balance_amount" in d_disp.columns:
                 d_disp["balance_amount"] = pd.to_numeric(d_disp["balance_amount"], errors="coerce").fillna(0.0).clip(lower=0.0)
             st.dataframe(d_disp, use_container_width=True)
@@ -715,6 +730,12 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
         if not m_sub.empty:
             m_disp = m_sub.copy()
             m_disp["date"] = m_disp["date"].apply(format_ddmmyyyy)
+            for _id_c, _pfx in [("entry_id", ""), ("txn_id", "DIST")]:
+                if _id_c in m_disp.columns:
+                    m_disp[_id_c] = [
+                        format_short_id(v, prefix=_pfx, date_str=str(m_sub.iloc[k].get("date", "")), idx_one_based=k + 1)
+                        for k, v in enumerate(m_disp[_id_c])
+                    ]
             if "balance_amount" in m_disp.columns:
                 m_disp["balance_amount"] = pd.to_numeric(m_disp["balance_amount"], errors="coerce").fillna(0.0).clip(lower=0.0)
             st.dataframe(m_disp, use_container_width=True)
@@ -730,7 +751,7 @@ def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
     yr_str = ""
     if len(fallback_date_str) >= 4 and fallback_date_str[:4].isdigit():
         yr_str = fallback_date_str[:4]
-    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099:
+    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099 and len(digits) <= 10:
         yr_num = int(digits[:4])
         seq_num = int(digits[4:])
         return (yr_num, seq_num, True)
@@ -739,6 +760,18 @@ def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
         return (yr_num, int(digits), False)
     yr_num = int(yr_str) if yr_str else date.today().year
     return (yr_num, 10**9, False)
+
+def format_short_id(raw_id: str, prefix: str = "", date_str: str = "", idx_one_based: int = 1) -> str:
+    """టేబుల్ మరియు రిపోర్ట్‌లలో OP-202601 లాగా చిన్న ID చూపిస్తుంది (అసలు ID Google Sheet కోసం అలాగే ఉంటుంది)."""
+    s = str(raw_id or "").strip().upper()
+    p = str(prefix).strip().upper()
+    if not p and "-" in s:
+        p = s.split("-", 1)[0].strip()
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if len(digits) >= 6 and digits[:4].isdigit() and 2000 <= int(digits[:4]) <= 2099 and len(digits) <= 10:
+        return f"{p}-{digits}" if p else s
+    yr_str = date_str[:4] if (len(str(date_str)) >= 4 and str(date_str)[:4].isdigit()) else str(date.today().year)
+    return f"{p}-{yr_str}{idx_one_based:02d}" if p else s
 
 def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "entry_id", target_date_obj=None) -> str:
     """సంవత్సరం ముందుగా వచ్చేలా వరుస క్రమంలో Entry ID రూపొందిస్తుంది (ఉదా: OP-202601, OP-202602)."""
@@ -1672,6 +1705,11 @@ elif selected_tab == "7. Monthly Report":
             return (str(r.get("Date_Sort", "")), 0 if is_yr_seq else 1, yr_n, seq_n, str(r.get("ID", "")))
         df_unified["_uk"] = df_unified.apply(_u_key, axis=1)
         df_unified = df_unified.sort_values(by="_uk", ascending=True).drop(columns=["Date_Sort", "_uk"]).reset_index(drop=True)
+        if "ID" in df_unified.columns:
+            df_unified["ID"] = [
+                format_short_id(v, date_str="", idx_one_based=k + 1)
+                for k, v in enumerate(df_unified["ID"])
+            ]
         st.dataframe(df_unified, use_container_width=True)
         
         render_report_downloads(
