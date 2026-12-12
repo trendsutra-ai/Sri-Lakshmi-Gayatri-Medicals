@@ -318,8 +318,7 @@ def build_excel_bytes(sheets_dict, summary_rows=None):
 
 def build_csv_bytes(df):
     if df is None or df.empty:
-    return "No records found
-".encode("utf-8-sig")
+        return "No records found\n".encode("utf-8-sig")
     drop_cols = [c for c in ["_dt"] if c in df.columns]
     return df.drop(columns=drop_cols).to_csv(index=False).encode("utf-8-sig")
 
@@ -1030,22 +1029,14 @@ elif selected_tab == "6. Owner Handover":
 
     # WhatsApp Daily Summary Text & Link
     wa_text = (
-        f"*Sri Lakshmi Gayatri Medicals — Daily Report ({h_date_str})*
-"
-        f"Staff: {h_staff}
-"
-        f"• OP Sale: Cash ₹{op_c:,.0f} | PhonePe ₹{op_u:,.0f}
-"
-        f"• Dr Fees: Cash ₹{dr_c:,.0f} | PhonePe ₹{dr_u:,.0f}
-"
-        f"• IP Sale: Cash ₹{ip_c:,.0f} | PhonePe ₹{ip_u:,.0f}
-"
-        f"• Total Cash In: ₹{total_cash_in:,.0f} | Total PhonePe: ₹{total_upi_in:,.0f}
-"
-        f"• Distributor Cash: ₹{dist_c:,.0f} | Expenditure: ₹{exp_c:,.0f}
-"
-        f"• Expected Cash: ₹{expected_cash:,.0f} | Actual: ₹{to_num(actual_cash):,.0f}
-"
+        f"*Sri Lakshmi Gayatri Medicals — Daily Report ({h_date_str})*\n"
+        f"Staff: {h_staff}\n"
+        f"• OP Sale: Cash ₹{op_c:,.0f} | PhonePe ₹{op_u:,.0f}\n"
+        f"• Dr Fees: Cash ₹{dr_c:,.0f} | PhonePe ₹{dr_u:,.0f}\n"
+        f"• IP Sale: Cash ₹{ip_c:,.0f} | PhonePe ₹{ip_u:,.0f}\n"
+        f"• Total Cash In: ₹{total_cash_in:,.0f} | Total PhonePe: ₹{total_upi_in:,.0f}\n"
+        f"• Distributor Cash: ₹{dist_c:,.0f} | Expenditure: ₹{exp_c:,.0f}\n"
+        f"• Expected Cash: ₹{expected_cash:,.0f} | Actual: ₹{to_num(actual_cash):,.0f}\n"
         f"• Owner Handover: ₹{to_num(handover_amt):,.0f} | Counter Cash: ₹{counter_cash:,.0f}"
     )
     with st.expander("📲 WhatsApp Daily Report Text & Share"):
@@ -1183,20 +1174,13 @@ elif selected_tab == "7. Monthly Report":
             with st.spinner("AI ఆడిట్ నివేదిక సిద్ధమవుతోంది..."):
                 client = genai.Client(api_key=api_key)
                 prompt = (
-                    f"Sri Lakshmi Gayatri Medicals Report ({ov_tag}):
-"
-                    f"OP Sale: ₹{op_total:,.2f} (Cash ₹{op_c:,.2f}, UPI ₹{op_u:,.2f})
-"
-                    f"Dr Fees: ₹{dr_total:,.2f} (Cash ₹{dr_c:,.2f}, UPI ₹{dr_u:,.2f})
-"
-                    f"IP Paid: ₹{ip_paid_total:,.2f} (Pending Balance ₹{ip_bal:,.2f})
-"
-                    f"Gross Collections: ₹{gross_collections:,.2f}
-"
-                    f"Distributor Paid: ₹{dist_paid_total:,.2f} (Pending Balance ₹{dist_bal:,.2f}), Expenditure: ₹{exp_total:,.2f}
-"
-                    f"Net Balance: ₹{net_balance:,.2f}
-"
+                    f"Sri Lakshmi Gayatri Medicals Report ({ov_tag}):\n"
+                    f"OP Sale: ₹{op_total:,.2f} (Cash ₹{op_c:,.2f}, UPI ₹{op_u:,.2f})\n"
+                    f"Dr Fees: ₹{dr_total:,.2f} (Cash ₹{dr_c:,.2f}, UPI ₹{dr_u:,.2f})\n"
+                    f"IP Paid: ₹{ip_paid_total:,.2f} (Pending Balance ₹{ip_bal:,.2f})\n"
+                    f"Gross Collections: ₹{gross_collections:,.2f}\n"
+                    f"Distributor Paid: ₹{dist_paid_total:,.2f} (Pending Balance ₹{dist_bal:,.2f}), Expenditure: ₹{exp_total:,.2f}\n"
+                    f"Net Balance: ₹{net_balance:,.2f}\n"
                     f"Give a concise, helpful Telugu audit summary with key observations and cash/payment tips."
                 )
                 res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
