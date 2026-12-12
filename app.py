@@ -320,33 +320,42 @@ def to_num(df, cols):
             df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
     return df
 
-def _update_row_in_sheet(sheet_name: str, raw_row: dict, updates: dict, id_col: str, add_action: str):
-    """Google Sheet లో రోను అప్‌డేట్ చేస్తుంది (update_entry ఉంటే అది, లేదంటే delete_entry + add_action ద్వారా)."""
+def _update_row_in_sheet(sheet_name: str, raw_row: dict, updates: dict, id_col: str, add_action: str, target_id_for_sheet: str = ""):
+    """Google Sheet లో రోను అప్‌డేట్ చేస్తుంది (App లో చూపించే ID నే Google Sheet లోనూ సేవ్ చేస్తుంది)."""
     merged = dict(raw_row)
     merged.update(updates)
+    old_real_id = str(raw_row.get(id_col, "")).strip()
+    new_sheet_id = str(target_id_for_sheet or old_real_id).strip()
+    if new_sheet_id:
+        merged[id_col] = new_sheet_id
+        merged["entry_id"] = new_sheet_id
+        if id_col == "txn_id":
+            merged["txn_id"] = new_sheet_id
+
     # 1. Try direct update_entry if backend supports it
     res_up = call_backend({
         "action": "update_entry",
         "sheet_name": sheet_name,
-        "entry_id": str(raw_row.get(id_col, "")).strip(),
+        "entry_id": old_real_id,
+        "new_entry_id": new_sheet_id,
         "id_col": id_col,
         "data": merged,
         **merged,
     })
     if res_up.get("status") == "success":
         return res_up
-    # 2. Fallback: delete old row in Google Sheet and re-append updated row with same ID
+    # 2. Fallback: delete old row in Google Sheet and re-append updated row with synced ID
     res_del = call_backend({
         "action": "delete_entry",
         "sheet_name": sheet_name,
-        "entry_id": str(raw_row.get(id_col, "")).strip(),
+        "entry_id": old_real_id,
     })
     if res_del.get("status") != "success":
         return res_del
     add_payload = {"action": add_action, **merged}
     if id_col == "txn_id":
-        add_payload["txn_id"] = merged.get("txn_id", "")
-        add_payload["entry_id"] = merged.get("txn_id", "")
+        add_payload["txn_id"] = new_sheet_id
+        add_payload["entry_id"] = new_sheet_id
     return call_backend(add_payload)
 
 def render_editable_entries_table(
@@ -417,13 +426,13 @@ def render_editable_entries_table(
             note_txt = str(row_raw.get("notes", "") or "").strip()
             if note_txt:
                 st.caption(f"📝 {note_txt}")
-            b1, b2, _ = st.columns([1.0, 1.0, 0.8])
+            b1, b2, _ = st.columns([1.0, 1.05, 0.75])
             with b1:
                 if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}"):
                     st.session_state[edit_state_key] = None if is_editing else real_id
                     st.rerun()
             with b2:
-                del_inline_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}")
+                del_inline_clicked = st.button("🗑️ Delete", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}")
 
         if del_inline_clicked:
             if not real_id:
@@ -435,6 +444,12 @@ def render_editable_entries_table(
                         "sheet_name": sheet_name,
                         "entry_id": real_id,
                     })
+                    if res_d.get("status") != "success" and str(row_disp[id_col]).strip() and str(row_disp[id_col]).strip() != real_id:
+                        res_d = call_backend({
+                            "action": "delete_entry",
+                            "sheet_name": sheet_name,
+                            "entry_id": str(row_disp[id_col]).strip(),
+                        })
                     if res_d.get("status") == "success":
                         if st.session_state.get(edit_state_key) == real_id:
                             st.session_state[edit_state_key] = None
@@ -455,14 +470,23 @@ def render_editable_entries_table(
                     cur_val = row_raw.get(fname, "")
                     with ed_cols[f_i % len(ed_cols)]:
                         if ftype == "float":
-                            updated_vals[fname] = st.number_input(
+                            cur_num = max(0.0, float(cur_val or 0.0))
+                            init_ed_str = f"{cur_num:.2f}" if cur_num > 0 else ""
+                            raw_ed_num = st.text_input(
                                 flabel,
-                                min_value=0.0,
-                                value=max(0.0, float(cur_val or 0.0)),
-                                step=10.0,
-                                format="%.2f",
+                                value=init_ed_str,
+                                placeholder="0.00",
                                 key=f"ed_inp_{tab_key}_{real_id}_{fname}",
                             )
+                            cleaned_ed = str(raw_ed_num).replace(",", "").strip()
+                            if not cleaned_ed:
+                                updated_vals[fname] = 0.0
+                            else:
+                                try:
+                                    updated_vals[fname] = max(0.0, float(cleaned_ed))
+                                except ValueError:
+                                    st.caption("⚠️ దయచేసి అంకెలు మాత్రమే టైప్ చేయండి.")
+                                    updated_vals[fname] = cur_num
                         elif ftype == "select":
                             opts = f_spec.get("options", [])
                             if str(cur_val) and str(cur_val) not in opts:
@@ -511,7 +535,14 @@ def render_editable_entries_table(
                     if recalc_fn is not None:
                         final_updates = recalc_fn(row_raw, final_updates)
                     with st.spinner("అప్‌డేట్ అవుతోంది / Updating..."):
-                        res_u = _update_row_in_sheet(sheet_name, row_raw, final_updates, id_col, add_action)
+                        res_u = _update_row_in_sheet(
+                            sheet_name,
+                            row_raw,
+                            final_updates,
+                            id_col,
+                            add_action,
+                            target_id_for_sheet=str(row_disp[id_col]),
+                        )
                         if res_u.get("status") == "success":
                             st.session_state[edit_state_key] = None
                             st.success(f"✅ అప్‌డేట్ అయింది / Updated ({row_disp[id_col]})!")
