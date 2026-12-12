@@ -402,7 +402,7 @@ def render_editable_entries_table(
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"**{c}**")
-    hdr_cols[-1].markdown("**Actions (Edit / Delete)**")
+    hdr_cols[-1].markdown("** Edit / Delete**")
     st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.28;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
