@@ -11,9 +11,20 @@ from google import genai
 # -----------------------------------------------------------------------------
 # 1. PAGE CONFIG
 # -----------------------------------------------------------------------------
+from PIL import Image
+
+_favicon = "🏥"
+for _logo_file in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
+    if os.path.exists(_logo_file):
+        try:
+            _favicon = Image.open(_logo_file)
+            break
+        except Exception:
+            pass
+
 st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Accounts & Expenditure",
-    page_icon="🏥",
+    page_icon=_favicon,
     layout="wide",
     initial_sidebar_state="collapsed"
 )
