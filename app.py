@@ -171,6 +171,12 @@ st.markdown("""
         padding: 0.55rem 1rem;
         font-size: 1.04rem !important;
     }
+    button[kind="secondary"] {
+        padding: 0.22rem 0.55rem !important;
+        font-size: 0.85rem !important;
+        min-height: 1.9rem !important;
+        line-height: 1.1 !important;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -349,40 +355,36 @@ def render_editable_entries_table(
     recalc_fn=None,
 ):
     """
-    టేబుల్ లోని notes స్థానంలో Edit / Save / Delete ఆప్షన్లతో వరుసల జాబితా చూపిస్తుంది.
-    మార్పులు చేసి Save నొక్కితే Google Sheet + Totals వెంటనే అప్‌డేట్ అవుతాయి.
+    టేబుల్ లోని notes స్థానంలో చిన్న Edit & Delete బటన్లతో వరుసల జాబితా చూపిస్తుంది.
+    Edit నొక్కినప్పుడు వచ్చే సెక్షన్ లో Save ఆప్షన్ ఉంటుంది.
     """
     if raw_df is None or raw_df.empty:
         return
 
-    disp_df = sort_sequential_df(raw_df, id_col, ascending=True, prefix=prefix).copy()
-    raw_sorted = sort_sequential_df(raw_df, id_col, ascending=True, prefix="").copy()
+    disp_df = sort_sequential_df(raw_df, id_col, ascending=True, prefix="").copy()
+    raw_sorted = disp_df.copy()
 
-    # Recompute balance_amount safely for display
     if "balance_amount" in disp_df.columns:
         disp_df["balance_amount"] = disp_df["balance_amount"].apply(lambda x: max(0.0, float(x)))
 
     edit_state_key = f"editing_row_{tab_key}"
     editing_real_id = st.session_state.get(edit_state_key, None)
 
-    # Columns to show before the Actions column (notes స్థానంలో Actions)
     base_cols = [c for c in disp_df.columns if c not in ("notes", "_seq_sort")]
     col_weights = []
     for c in base_cols:
         if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
-            col_weights.append(1.1)
+            col_weights.append(1.15)
         elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category"):
-            col_weights.append(1.5)
+            col_weights.append(1.45)
         else:
-            col_weights.append(1.05)
-    # Actions column (in place of notes)
-    col_weights.append(1.85)
+            col_weights.append(1.0)
+    col_weights.append(1.25)
 
-    # Table Header
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"**{c}**")
-    hdr_cols[-1].markdown("**Actions (notes / Edit / Save / Delete)**")
+    hdr_cols[-1].markdown("**Actions (Edit / Delete)**")
     st.markdown("<hr style='margin:4px 0 8px 0;opacity:0.25;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
@@ -406,25 +408,13 @@ def render_editable_entries_table(
             note_txt = str(row_raw.get("notes", "") or "").strip()
             if note_txt:
                 st.caption(f"📝 {note_txt}")
-            b1, b2, b3 = st.columns(3)
+            b1, b2, _ = st.columns([1.0, 1.0, 0.8])
             with b1:
-                if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", use_container_width=True):
-                    st.session_state[edit_state_key] = real_id
+                if st.button("✏️ Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}"):
+                    st.session_state[edit_state_key] = None if is_editing else real_id
                     st.rerun()
             with b2:
-                save_inline_clicked = st.button(
-                    "💾 Save",
-                    key=f"sv_btn_{tab_key}_{r_idx}_{real_id}",
-                    type="primary" if is_editing else "secondary",
-                    disabled=not is_editing,
-                    use_container_width=True,
-                )
-            with b3:
-                del_inline_clicked = st.button(
-                    "🗑️ Delete",
-                    key=f"dl_btn_{tab_key}_{r_idx}_{real_id}",
-                    use_container_width=True,
-                )
+                del_inline_clicked = st.button("🗑️ Del", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}")
 
         if del_inline_clicked:
             if not real_id:
@@ -507,7 +497,7 @@ def render_editable_entries_table(
                         st.session_state[edit_state_key] = None
                         st.rerun()
 
-                if save_inline_clicked or save_box_clicked:
+                if save_box_clicked:
                     final_updates = dict(updated_vals)
                     if recalc_fn is not None:
                         final_updates = recalc_fn(row_raw, final_updates)
@@ -519,8 +509,6 @@ def render_editable_entries_table(
                             st.rerun()
                         else:
                             st.error(res_u.get("message"))
-        elif save_inline_clicked:
-            st.info("ముందుగా ✏️ Edit నొక్కి మార్పులు చేయండి / Click Edit first.")
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     """ఒకటి లేదా అంతకంటే ఎక్కువ డేటా టేబుళ్లను Excel (.xlsx) ఫైల్ బైట్స్‌గా మారుస్తుంది."""
@@ -766,7 +754,7 @@ def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "e
     return f"{p}-{yr}{max_seq + 1:02d}"
 
 def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bool = True, prefix: str = "") -> pd.DataFrame:
-    """ప్రతి వరుసను క్రమ సంఖ్యలో (01, 02...) అమర్చి, Entry ID కూడా వరుస క్రమంలో చూపిస్తుంది."""
+    """అసలు Entry ID / Txn ID ను మార్చకుండా (Google Sheet లో ఉన్న ID ని అలాగే ఉంచి) క్రమంలో అమరుస్తుంది."""
     if df is None or df.empty:
         return df
     out = df.copy()
@@ -774,19 +762,10 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
         eid = str(row.get(id_col, "")).strip().upper()
         d_str = str(row.get("date", "")).strip()
         yr_n, seq_n, is_yr_seq = _extract_year_and_seq(eid, d_str)
-        # Timestamp-like long IDs (e.g., IP-1797085546624) come after clean 01, 02 IDs in chronological order
         bucket = 0 if is_yr_seq else 1
         return (d_str, bucket, yr_n, seq_n, eid)
     out["_seq_sort"] = out.apply(_sort_key, axis=1)
-    out = out.sort_values(by="_seq_sort", ascending=True).drop(columns=["_seq_sort"]).reset_index(drop=True)
-    if prefix and id_col in out.columns:
-        p = str(prefix).strip().upper()
-        for idx in range(len(out)):
-            d_str = str(out.at[idx, "date"] if "date" in out.columns else "").strip()
-            yr_str = d_str[:4] if (len(d_str) >= 4 and d_str[:4].isdigit()) else str(date.today().year)
-            out.at[idx, id_col] = f"{p}-{yr_str}{idx + 1:02d}"
-    if not ascending:
-        out = out.iloc[::-1].reset_index(drop=True)
+    out = out.sort_values(by="_seq_sort", ascending=ascending).drop(columns=["_seq_sort"]).reset_index(drop=True)
     return out
 
 # -----------------------------------------------------------------------------
