@@ -1338,4 +1338,55 @@ elif selected_tab == "7. Monthly Report":
     for _, r in f_dist.iterrows():
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id",""), "Tab": "4. Distributor", "Details": f"{r.get('distributor_name', '')} (Bill: {r.get('bill_no', '')} | Stock: ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_exp.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')}
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+    for _, r in f_ho.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "6. Owner Handover", "Details": f"Handover: ₹{r['handover_to_owner']:,.0f} | Counter Retained: ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+
+    if unified_rows:
+        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=True).drop(columns=["Date_Sort"])
+        st.dataframe(df_unified, use_container_width=True)
+        
+        render_report_downloads(
+            f"overall_{sel_month}",
+            f"SLGM_Report_{sel_month}",
+            df_unified,
+            summary_rows=breakdown_df.to_dict("records"),
+        )
+        full_wb = build_excel_bytes(
+            {
+                "1_OP_Sale": append_grand_total_row(f_op),
+                "2_Dr_Fees": append_grand_total_row(f_dr),
+                "3_IP_Sale": append_grand_total_row(f_ip),
+                "4_Distributor": append_grand_total_row(f_dist),
+                "5_Expendature": append_grand_total_row(f_exp),
+                "6_Handover": append_grand_total_row(f_ho),
+            },
+            summary_rows=breakdown_df.to_dict("records"),
+        )
+        if full_wb is not None:
+            st.download_button(
+                label=f"📦 Download All Sheets Workbook (SLGM_All_Sheets_{sel_month}.xlsx)",
+                data=full_wb,
+                file_name=f"SLGM_All_Sheets_{sel_month}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key=f"dl_full_wb_{sel_month}",
+            )
+    else:
+        st.info("ఎంచుకున్న కాలపరిమితిలో ఇంకా లావాదేవీలు నమోదు కాలేదు.")
+
+    st.divider()
+    st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్")
+    if st.button("✨ AI ఆడిట్ రిపోర్ట్ తయారు చేయండి", type="primary"):
+        with st.spinner("Gemini AI మొత్తం లెక్కలను పరిశీలిస్తోంది..."):
+            prompt = f"""
+            నీవు Sri Lakshmi Gayatri Medicals హాస్పిటల్ ఫార్మసీ ఆడిటర్‌వి. క్రింది {sel_month} నెల డేటా ఆధారంగా ఓనర్‌కు స్పష్టమైన తెలుగులో ఆడిట్ రిపోర్ట్ ఇవ్వండి:
+            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
+            - Dr Fees: Cash ₹{tot_dr_c:,.0f}, PhonePe ₹{tot_dr_p:,.0f}
+            - IP Sale: Cash ₹{tot_ip_c:,.0f}, PhonePe ₹{tot_ip_p:,.0f}, Pending IP Balance ₹{tot_ip_bal:,.0f}
+            - Distributor Stock: ₹{tot_dist_stock:,.0f}, Paid Cash: ₹{tot_dist_c:,.0f}, Paid PhonePe: ₹{tot_dist_p:,.0f}, Pending Balance: ₹{tot_dist_bal:,.0f}
+            - Cash Expenditure: ₹{tot_exp_c:,.0f}
+            - Owner Handover: ₹{tot_ho_owner:,.0f}
+            ముఖ్య అంశాలు, పెండింగ్ బ్యాలెన్స్‌లు మరియు 3 ఆర్థిక సలహాలు ఇవ్వండి.
+            """
+            st.markdown(ask_gemini_ai(prompt))
