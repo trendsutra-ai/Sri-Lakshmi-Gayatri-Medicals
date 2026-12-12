@@ -772,8 +772,6 @@ elif selected_tab == "3. IP Sale":
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif not patient_name.strip() or not ip_num.strip():
             st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
-        elif False:
-            pass
         else:
             with st.spinner("IP Sale సేవ్ అవుతోంది..."):
                 res = call_backend({
@@ -1013,4 +1011,279 @@ elif selected_tab == "5. Expendature":
                     st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} మొత్తం Cash ఖర్చులు: ₹{updated_exp_today:,.2f}")
                     st.rerun()
                 else:
-                    st.error(res.get
+                    st.error(res.get("message"))
+
+    if not df_exp.empty:
+        st.markdown("#### 📜 ఇటీవలి Cash ఖర్చుల జాబితా")
+        disp_exp = df_exp.sort_values(by="entry_id", ascending=False).copy()
+        disp_exp["date"] = disp_exp["date"].apply(format_ddmmyyyy)
+        st.dataframe(disp_exp, use_container_width=True)
+        render_delete_section(
+            "Expenditures", df_exp, "entry_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | {r['category']} | ₹{r['cash_amount']:,.0f} ({r['entry_id']})"
+        )
+    render_tab_daily_monthly_reports("exp", "5. Expendature", df_exp, exp_date, mode="exp")
+
+# =============================================================================
+# TAB 6: 6. Owner Handover
+# =============================================================================
+elif selected_tab == "6. Owner Handover":
+    st.subheader("🤝 6. Owner Handover (రోజువారీ క్యాష్ ట్యాలీ & ఓనర్ హ్యాండోవర్)")
+
+    c1, c2 = st.columns(2)
+    with c1:
+        ho_date = st.date_input("తేదీ (Date - DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
+    with c2:
+        ho_staff = st.selectbox("Staff Name (హ్యాండోవర్ చేస్తున్న వారు)", STAFF_NAMES, key="ho_staff")
+
+    sel_d_str = to_iso_date(ho_date)
+    sel_ddmmyyyy = format_ddmmyyyy(sel_d_str)
+
+    suggested_open = 0.0
+    if not df_handover.empty and "retained_in_counter" in df_handover.columns:
+        prev_rows = df_handover[df_handover["date"].astype(str) < sel_d_str].sort_values(by="date", ascending=False)
+        if not prev_rows.empty:
+            suggested_open = float(prev_rows.iloc[0]["retained_in_counter"])
+
+    op_c = float(df_op[df_op["date"].astype(str) == sel_d_str]["cash"].sum()) if not df_op.empty else 0.0
+    op_p = float(df_op[df_op["date"].astype(str) == sel_d_str]["phonepe"].sum()) if not df_op.empty else 0.0
+
+    dr_c = float(df_dr[df_dr["date"].astype(str) == sel_d_str]["cash"].sum()) if not df_dr.empty else 0.0
+    dr_p = float(df_dr[df_dr["date"].astype(str) == sel_d_str]["phonepe"].sum()) if not df_dr.empty else 0.0
+
+    ip_c = float(df_ip[df_ip["date"].astype(str) == sel_d_str]["cash_paid"].sum()) if not df_ip.empty else 0.0
+    ip_p = float(df_ip[df_ip["date"].astype(str) == sel_d_str]["phonepe_paid"].sum()) if not df_ip.empty else 0.0
+
+    dist_c = float(df_dist[df_dist["date"].astype(str) == sel_d_str]["paid_cash"].sum()) if not df_dist.empty else 0.0
+    dist_p = float(df_dist[df_dist["date"].astype(str) == sel_d_str]["paid_phonepe"].sum()) if not df_dist.empty else 0.0
+
+    exp_c = float(df_exp[df_exp["date"].astype(str) == sel_d_str]["cash_amount"].sum()) if not df_exp.empty else 0.0
+
+    total_cash_in = op_c + dr_c + ip_c
+    total_phonepe_in = op_p + dr_p + ip_p
+    total_cash_out = dist_c + exp_c
+
+    st.markdown(f"#### 📊 {sel_ddmmyyyy} తేదీ ఆటోమేటిక్ సారాంశం (Tabs 1 నుండి 5 వరకు)")
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric("OP Sale (Cash / PhonePe)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
+    s2.metric("Dr Fees (Cash / PhonePe)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
+    s3.metric("IP Sale (Cash / PhonePe)", f"₹{ip_c:,.0f} / ₹{ip_p:,.0f}")
+    s4.metric("ఖర్చులు + Dist (Cash)", f"₹{total_cash_out:,.0f}")
+
+    st.divider()
+    col_l, col_r = st.columns(2)
+    with col_l:
+        opening_cash = amount_input("Opening Counter Cash (ఉదయం కౌంటర్ క్యాష్ ₹)", key="ho_open", default_val=suggested_open)
+        expected_cash = opening_cash + total_cash_in - total_cash_out
+        st.info(f"🧮 **కౌంటర్‌లో ఉండాల్సిన క్యాష్ (Expected Cash):** ₹{expected_cash:,.2f}")
+        actual_cash = amount_input("Actual Cash in Counter (చేతిలో లెక్కించిన అసలు క్యాష్ ₹)", key="ho_actual", default_val=max(0.0, expected_cash))
+
+    with col_r:
+        handover_amt = amount_input("Owner Handover Cash (ఓనర్‌కు ఇస్తున్న క్యాష్ ₹)", key="ho_amt", default_val=max(0.0, actual_cash))
+        retained_cash = actual_cash - handover_amt
+        st.success(f"🏦 **రేపటి కోసం కౌంటర్‌లో ఉంచే క్యాష్ (Retained Cash):** ₹{retained_cash:,.2f}")
+        ho_notes = st.text_input("హ్యాండోవర్ నోట్స్ / రిమార్క్స్", placeholder="ఉదా: ఓనర్ గారికి క్యాష్ అప్పగించబడింది", key="ho_notes")
+
+    cash_diff = actual_cash - expected_cash
+    if cash_diff < 0:
+        st.error(f"⚠️ క్యాష్ తక్కువగా ఉంది (Shortage): ₹{cash_diff:,.2f}")
+    elif cash_diff > 0:
+        st.warning(f"ℹ️ క్యాష్ ఎక్కువగా ఉంది (Excess): +₹{cash_diff:,.2f}")
+    else:
+        st.success("✅ క్యాష్ లెక్క 100% ఖచ్చితంగా సరిపోయింది (Tally Matched)!")
+
+    if st.button("💾 Owner Handover సేవ్ చేయండి", type="primary", use_container_width=True):
+        with st.spinner("హ్యాండోవర్ వివరాలు సేవ్ అవుతున్నాయి..."):
+            res = call_backend({
+                "action": "add_handover",
+                "date": sel_d_str,
+                "staff_name": ho_staff,
+                "opening_cash": opening_cash,
+                "total_cash_in": total_cash_in,
+                "total_phonepe_in": total_phonepe_in,
+                "total_cash_out": total_cash_out,
+                "expected_cash": expected_cash,
+                "actual_cash": actual_cash,
+                "handover_to_owner": handover_amt,
+                "retained_in_counter": retained_cash,
+                "notes": ho_notes
+            })
+            if res.get("status") == "success":
+                st.success(res.get("message", "Owner Handover సేవ్ అయింది!"))
+                st.rerun()
+            else:
+                st.error(res.get("message"))
+
+    st.markdown("### 📲 ఓనర్‌కు పంపడానికి WhatsApp డైలీ రిపోర్ట్")
+    wa_msg = f"""🏥 *SRI LAKSHMI GAYATRI MEDICALS ({sel_ddmmyyyy})*
+👤 Staff: {ho_staff}
+==================================
+💰 *Opening Cash:* ₹{opening_cash:,.0f}
+
+📥 *COLLECTIONS (Cash | PhonePe):*
+• 1. OP Sale: ₹{op_c:,.0f} | ₹{op_p:,.0f}
+• 2. Dr Fees: ₹{dr_c:,.0f} | ₹{dr_p:,.0f}
+• 3. IP Sale: ₹{ip_c:,.0f} | ₹{ip_p:,.0f}
+• *Total In:* Cash ₹{total_cash_in:,.0f} | PhonePe ₹{total_phonepe_in:,.0f}
+
+💸 *OUTFLOWS:*
+• 4. Distributor Paid: Cash ₹{dist_c:,.0f} | PhonePe ₹{dist_p:,.0f}
+• 5. Expenditure (Cash): ₹{exp_c:,.0f}
+==================================
+🧮 *Expected Cash:* ₹{expected_cash:,.0f}
+✅ *Actual Cash:* ₹{actual_cash:,.0f}
+🤝 *Handover to Owner:* ₹{handover_amt:,.0f}
+🏦 *Next Day Counter Cash:* ₹{retained_cash:,.0f}
+"""
+    st.code(wa_msg, language="text")
+
+    if not df_handover.empty:
+        render_delete_section(
+            "Owner_Handovers", df_handover, "entry_id",
+            lambda r: f"{format_ddmmyyyy(r['date'])} | Handover: ₹{r['handover_to_owner']:,.0f} | Retained: ₹{r['retained_in_counter']:,.0f} ({r['entry_id']})"
+        )
+    render_tab_daily_monthly_reports("handover", "6. Owner Handover", df_handover, ho_date, mode="handover")
+
+# =============================================================================
+# TAB 7: 7. Monthly Report (CLEAN UPDATED TRANSACTIONS ONLY — NO SEARCH BOX)
+# =============================================================================
+elif selected_tab == "7. Monthly Report":
+    rc1, rc2 = st.columns([4, 1])
+    with rc1:
+        st.subheader("📊 7. Monthly Report (నెలవారీ పూర్తి నివేదిక & అన్ని లావాదేవీలు)")
+    with rc2:
+        if st.button("🔄 Refresh Data", use_container_width=True):
+            st.rerun()
+
+    all_dates = []
+    for dframe in [df_op, df_dr, df_ip, df_dist, df_exp, df_handover]:
+        if not dframe.empty and "date" in dframe.columns:
+            all_dates.extend(dframe["date"].dropna().astype(str).tolist())
+
+    current_ym = date.today().strftime("%Y-%m")
+    parsed_months = set([current_ym])
+    for d_str in all_dates:
+        if len(d_str) >= 7:
+            parsed_months.add(d_str[:7])
+
+    month_options = ["All Time (అన్ని నెలలు)"] + sorted(list(parsed_months), reverse=True)
+    sel_month = st.selectbox("రిపోర్ట్ కాలపరిమితి ఎంచుకోండి (Select Month):", month_options, index=1 if len(month_options) > 1 else 0)
+
+    def filter_by_month(df):
+        if df.empty or "date" not in df.columns:
+            return df
+        if sel_month == "All Time (అన్ని నెలలు)":
+            return df
+        return df[df["date"].astype(str).str.startswith(sel_month)]
+
+    f_op = filter_by_month(df_op)
+    f_dr = filter_by_month(df_dr)
+    f_ip = filter_by_month(df_ip)
+    f_dist = filter_by_month(df_dist)
+    f_exp = filter_by_month(df_exp)
+    f_ho = filter_by_month(df_handover)
+
+    tot_op_c, tot_op_p = f_op["cash"].sum(), f_op["phonepe"].sum()
+    tot_dr_c, tot_dr_p = f_dr["cash"].sum(), f_dr["phonepe"].sum()
+    tot_ip_c, tot_ip_p = f_ip["cash_paid"].sum(), f_ip["phonepe_paid"].sum()
+    tot_ip_bal = f_ip["balance_amount"].apply(lambda x: max(0.0, float(x))).sum()
+
+    tot_dist_stock = f_dist["stock_amount"].sum()
+    tot_dist_c, tot_dist_p = f_dist["paid_cash"].sum(), f_dist["paid_phonepe"].sum()
+    tot_dist_bal = max(0.0, tot_dist_stock - (tot_dist_c + tot_dist_p))
+
+    tot_exp_c = f_exp["cash_amount"].sum()
+    tot_ho_owner = f_ho["handover_to_owner"].sum()
+
+    grand_cash_in = tot_op_c + tot_dr_c + tot_ip_c
+    grand_phonepe_in = tot_op_p + tot_dr_p + tot_ip_p
+    grand_total_in = grand_cash_in + grand_phonepe_in
+
+    st.markdown(f"### 📈 సారాంశం — {sel_month}")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("మొత్తం ఆదాయం (OP+Dr+IP)", f"₹{grand_total_in:,.0f}", delta=f"Cash: ₹{grand_cash_in:,.0f} | UPI: ₹{grand_phonepe_in:,.0f}")
+    m2.metric("Distributor Paid (Cash+UPI)", f"₹{(tot_dist_c + tot_dist_p):,.0f}", delta=f"Pending Bal: ₹{tot_dist_bal:,.0f}", delta_color="inverse")
+    m3.metric("మొత్తం Cash ఖర్చులు", f"₹{tot_exp_c:,.0f}")
+    m4.metric("Owner Handover మొత్తం", f"₹{tot_ho_owner:,.0f}")
+
+    breakdown_df = pd.DataFrame([
+        {"విభాగం (Category)": "1. OP Sale", "Cash (₹)": tot_op_c, "PhonePe (₹)": tot_op_p, "మొత్తం (Total ₹)": tot_op_c + tot_op_p, "బ్యాలెన్స్ (Balance ₹)": 0.0},
+        {"విభాగం (Category)": "2. Dr Fees", "Cash (₹)": tot_dr_c, "PhonePe (₹)": tot_dr_p, "మొత్తం (Total ₹)": tot_dr_c + tot_dr_p, "బ్యాలెన్స్ (Balance ₹)": 0.0},
+        {"విభాగం (Category)": "3. IP Sale (Collections)", "Cash (₹)": tot_ip_c, "PhonePe (₹)": tot_ip_p, "మొత్తం (Total ₹)": tot_ip_c + tot_ip_p, "బ్యాలెన్స్ (Balance ₹)": tot_ip_bal},
+        {"విభాగం (Category)": "4. Distributor Payments", "Cash (₹)": tot_dist_c, "PhonePe (₹)": tot_dist_p, "మొత్తం (Total ₹)": tot_dist_c + tot_dist_p, "బ్యాలెన్స్ (Balance ₹)": tot_dist_bal},
+        {"విభాగం (Category)": "5. Expenditure (Only Cash)", "Cash (₹)": tot_exp_c, "PhonePe (₹)": 0.0, "మొత్తం (Total ₹)": tot_exp_c, "బ్యాలెన్స్ (Balance ₹)": 0.0},
+    ])
+    st.dataframe(breakdown_df, use_container_width=True)
+
+    chart_df = pd.DataFrame({
+        "విభాగం": ["OP Sale", "Dr Fees", "IP Sale", "Distributor Paid", "Expenditure"],
+        "Cash": [tot_op_c, tot_dr_c, tot_ip_c, tot_dist_c, tot_exp_c],
+        "PhonePe": [tot_op_p, tot_dr_p, tot_ip_p, tot_dist_p, 0.0]
+    })
+    fig = px.bar(chart_df, x="విభాగం", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — విభాగాల వారీగా Cash vs PhonePe పోలిక")
+    st.plotly_chart(fig, use_container_width=True)
+
+    st.divider()
+    st.markdown("### 📑 అన్ని విభాగాల పూర్తి లావాదేవీలు (All Updated Transactions)")
+    unified_rows = []
+    for _, r in f_op.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "1. OP Sale", "Details": r.get("notes", "OP Sale"), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+    for _, r in f_dr.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "2. Dr Fees", "Details": f"{r.get('doctor_name', '')} {r.get('notes', '')}".strip(), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+    for _, r in f_ip.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "3. IP Sale", "Details": f"{r.get('patient_name', '')} ({r.get('ip_num', '')} | Room: {r.get('room_num', '')})", "Cash (₹)": r["cash_paid"], "PhonePe (₹)": r["phonepe_paid"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
+    for _, r in f_dist.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id",""), "Tab": "4. Distributor", "Details": f"{r.get('distributor_name', '')} (Bill: {r.get('bill_no', '')} | Stock: ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
+    for _, r in f_exp.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+    for _, r in f_ho.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "6. Owner Handover", "Details": f"Handover: ₹{r['handover_to_owner']:,.0f} | Counter Retained: ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+
+    if unified_rows:
+        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=False).drop(columns=["Date_Sort"])
+        st.dataframe(df_unified, use_container_width=True)
+        
+        render_report_downloads(
+            f"overall_{sel_month}",
+            f"SLGM_Report_{sel_month}",
+            df_unified,
+            summary_rows=breakdown_df.to_dict("records"),
+        )
+        full_wb = build_excel_bytes(
+            {
+                "1_OP_Sale": f_op,
+                "2_Dr_Fees": f_dr,
+                "3_IP_Sale": f_ip,
+                "4_Distributor": f_dist,
+                "5_Expendature": f_exp,
+                "6_Handover": f_ho,
+            },
+            summary_rows=breakdown_df.to_dict("records"),
+        )
+        if full_wb is not None:
+            st.download_button(
+                label=f"📦 Download All Sheets Workbook (SLGM_All_Sheets_{sel_month}.xlsx)",
+                data=full_wb,
+                file_name=f"SLGM_All_Sheets_{sel_month}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+                key=f"dl_full_wb_{sel_month}",
+            )
+    else:
+        st.info("ఎంచుకున్న కాలపరిమితిలో ఇంకా లావాదేవీలు నమోదు కాలేదు.")
+
+    st.divider()
+    st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్")
+    if st.button("✨ AI ఆడిట్ రిపోర్ట్ తయారు చేయండి", type="primary"):
+        with st.spinner("Gemini AI మొత్తం లెక్కలను పరిశీలిస్తోంది..."):
+            prompt = f"""
+            నీవు Sri Lakshmi Gayatri Medicals హాస్పిటల్ ఫార్మసీ ఆడిటర్‌వి. క్రింది {sel_month} నెల డేటా ఆధారంగా ఓనర్‌కు స్పష్టమైన తెలుగులో ఆడిట్ రిపోర్ట్ ఇవ్వండి:
+            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
+            - Dr Fees: Cash ₹{tot_dr_c:,.0f}, PhonePe ₹{tot_dr_p:,.0f}
+            - IP Sale: Cash ₹{tot_ip_c:,.0f}, PhonePe ₹{tot_ip_p:,.0f}, Pending IP Balance ₹{tot_ip_bal:,.0f}
+            - Distributor Stock: ₹{tot_dist_stock:,.0f}, Paid Cash: ₹{tot_dist_c:,.0f}, Paid PhonePe: ₹{tot_dist_p:,.0f}, Pending Balance: ₹{tot_dist_bal:,.0f}
+            - Cash Expenditure: ₹{tot_exp_c:,.0f}
+            - Owner Handover: ₹{tot_ho_owner:,.0f}
+            ముఖ్య అంశాలు, పెండింగ్ బ్యాలెన్స్‌లు మరియు 3 ఆర్థిక సలహాలు ఇవ్వండి.
+            """
+            st.markdown(ask_gemini_ai(prompt))
