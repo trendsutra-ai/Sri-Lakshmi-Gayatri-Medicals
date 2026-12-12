@@ -19,7 +19,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CUSTOM CSS (Top-Aligned Larger Heading, Clean UI, Hide Share/Star/Pencil)
+# 2. CUSTOM CSS (Larger Letters, Centered Tabs Below Banner, Clean UI)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -39,18 +39,18 @@ st.markdown("""
         background: transparent !important;
     }
     .block-container {
-        padding-top: 2.75rem !important;
+        padding-top: 2.6rem !important;
         padding-bottom: 2rem !important;
     }
 
-    /* Banner Styling - హెడ్డింగ్ పెద్దదిగా, పైకి జరిపి, ఏ స్క్రీన్‌లోనూ కట్ అవ్వకుండా */
+    /* Banner Styling */
     .top-banner {
         background: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
         padding: 1.25rem 1.75rem;
         border-radius: 14px;
         color: white;
         margin-top: 0rem;
-        margin-bottom: 0.95rem;
+        margin-bottom: 1rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -71,7 +71,7 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.85rem, 3.5vw, 3.05rem);
+        font-size: clamp(1.9rem, 3.6vw, 3.1rem);
         font-weight: 800;
         white-space: normal;
         word-break: break-word;
@@ -81,100 +81,95 @@ st.markdown("""
     .banner-subtitle {
         margin: 6px 0 0 0;
         color: #e0f2fe;
-        font-size: clamp(1.12rem, 1.7vw, 1.4rem);
+        font-size: clamp(1.15rem, 1.8vw, 1.45rem);
         font-weight: 600;
         letter-spacing: 0.4px;
     }
 
-    /* Telugu letters size unchanged; English letters size increased */
-    @font-face {
-        font-family: "EnBigger";
-        src: local("Segoe UI"), local("Arial"), local("Liberation Sans"), local("DejaVu Sans");
-        unicode-range: U+0000-007F, U+0080-024F, U+2000-206F, U+20A0-20CF;
-    }
-    @font-face {
-        font-family: "TeKeepSize";
-        src: local("Noto Sans Telugu"), local("Nirmala UI"), local("Kohinoor Telugu"), local("Arial Unicode MS");
-        unicode-range: U+0C00-0C7F;
-    }
-
+    /* Larger, crisp letters across UI (both English & Telugu) */
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 0.84rem !important;
-        line-height: 1.4 !important;
+        font-size: 1.04rem !important;
+        line-height: 1.5 !important;
     }
     input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
-        font-family: "Segoe UI", Arial, sans-serif !important;
-        font-size: 0.98rem !important;
+        font-size: 1.06rem !important;
     }
     h1, .stMarkdown h1 {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 1.45rem !important;
+        font-size: 1.7rem !important;
+        font-weight: 800 !important;
     }
     h2, .stMarkdown h2 {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 1.22rem !important;
+        font-size: 1.45rem !important;
+        font-weight: 800 !important;
     }
     h3, .stMarkdown h3, [data-testid="stSubheader"] {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 1.06rem !important;
+        font-size: 1.28rem !important;
         font-weight: 700 !important;
     }
     h4, .stMarkdown h4 {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 0.96rem !important;
+        font-size: 1.12rem !important;
         font-weight: 700 !important;
     }
     [data-testid="stMetricLabel"] {
-        font-family: "EnBigger", "TeKeepSize", sans-serif !important;
-        font-size: 0.84rem !important;
+        font-size: 1.02rem !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stMetricValue"] {
+        font-size: 1.5rem !important;
+        font-weight: 800 !important;
     }
 
-    /* 7 Tabs Radio Pills Styling - Centered below Banner */
-    [data-testid="stRadio"] > label {
+    /* "విభాగాన్ని ఎంచుకోండి :" + 7 Tabs Radio Group Centered Below Banner */
+    [data-testid="stRadio"] {
         display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
         justify-content: center !important;
         width: 100% !important;
+    }
+    [data-testid="stRadio"] > label {
+        display: block !important;
+        width: 100% !important;
         text-align: center !important;
+        font-size: 1.12rem !important;
         font-weight: 700 !important;
-        margin-bottom: 6px !important;
+        margin-bottom: 8px !important;
     }
     div[role="radiogroup"] {
-        flex-wrap: wrap;
+        display: flex !important;
+        flex-wrap: wrap !important;
         justify-content: center !important;
         align-items: center !important;
         margin: 0 auto !important;
-        gap: 8px;
-        background-color: rgba(13, 148, 136, 0.06);
-        padding: 10px;
-        border-radius: 10px;
-        border: 1px solid rgba(13, 148, 136, 0.2);
+        width: fit-content !important;
+        max-width: 100% !important;
+        gap: 10px !important;
+        background-color: rgba(13, 148, 136, 0.08) !important;
+        padding: 12px 16px !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(13, 148, 136, 0.25) !important;
     }
     div[role="radiogroup"] label {
-        padding: 5px 10px !important;
+        padding: 6px 12px !important;
         border-radius: 8px !important;
-        font-weight: 600 !important;
-        font-size: 0.82rem !important;
+        font-weight: 700 !important;
+        font-size: 1.02rem !important;
     }
 
-    /* Placeholder (0.00 watermark) స్పష్టంగా కనిపించేలా */
+    /* Placeholder (0.00 watermark) */
     input::placeholder {
-        opacity: 0.45 !important;
+        opacity: 0.5 !important;
         font-style: italic;
     }
 
-    /* Buttons & Metrics */
+    /* Buttons & Download Buttons */
     .stButton>button, .stDownloadButton>button {
         border-radius: 8px;
-        font-weight: 600;
-        padding: 0.45rem 0.9rem;
-        font-size: 0.84rem !important;
-    }
-    [data-testid="stMetricValue"] {
-        font-size: 1.35rem !important;
-        font-weight: 700 !important;
+        font-weight: 700;
+        padding: 0.55rem 1rem;
+        font-size: 1.04rem !important;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -552,7 +547,6 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
         _show_metrics(m_rows)
         render_report_downloads(f"{tab_key}_m_{sel_ym}", f"{tab_key}_Monthly_{sel_ym}", m_sub, m_rows)
 
-
 def generate_sequential_entry_id(prefix: str, df: pd.DataFrame, id_col: str = "entry_id", target_date_obj=None) -> str:
     """సంవత్సరం ముందుగా వచ్చేలా వరుస క్రమంలో Entry ID రూపొందిస్తుంది (ఉదా: OP-202601, OP-202602)."""
     yr = target_date_obj.year if isinstance(target_date_obj, date) else date.today().year
@@ -611,7 +605,7 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. NAVIGATION — 7 TABS
+# 6. NAVIGATION — 7 TABS (CENTERED BELOW BANNER)
 # -----------------------------------------------------------------------------
 TABS = [
     "1. OP Sale",
@@ -756,7 +750,7 @@ elif selected_tab == "2. Dr Fees":
     render_tab_daily_monthly_reports("dr", "2. Dr Fees", df_dr, dr_date, mode="cash_upi")
 
 # =============================================================================
-# TAB 3: 3. IP Sale (PATIENT DROPDOWN + FULL IP HISTORY SHIFTED HERE)
+# TAB 3: 3. IP Sale
 # =============================================================================
 elif selected_tab == "3. IP Sale":
     st.subheader("🛏️ 3. IP Sale (ఇన్-పేషెంట్ బిల్లులు, హిస్టరీ & పేమెంట్స్)")
@@ -906,7 +900,7 @@ elif selected_tab == "3. IP Sale":
     render_tab_daily_monthly_reports("ip", "3. IP Sale", df_ip, ip_entry_date, mode="ip")
 
 # =============================================================================
-# TAB 4: 4. Distributor payments (FULL DISTRIBUTOR HISTORY SHIFTED HERE)
+# TAB 4: 4. Distributor payments
 # =============================================================================
 elif selected_tab == "4. Distributor payments":
     st.subheader("🚚 4. Distributor payments (స్టాక్ బిల్లులు, హిస్టరీ & చెల్లింపులు)")
@@ -1247,7 +1241,7 @@ elif selected_tab == "6. Owner Handover":
     render_tab_daily_monthly_reports("handover", "6. Owner Handover", df_handover, ho_date, mode="handover")
 
 # =============================================================================
-# TAB 7: 7. Monthly Report (CLEAN UPDATED TRANSACTIONS ONLY — NO SEARCH BOX)
+# TAB 7: 7. Monthly Report
 # =============================================================================
 elif selected_tab == "7. Monthly Report":
     rc1, rc2 = st.columns([4, 1])
@@ -1344,55 +1338,4 @@ elif selected_tab == "7. Monthly Report":
     for _, r in f_dist.iterrows():
         unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id",""), "Tab": "4. Distributor", "Details": f"{r.get('distributor_name', '')} (Bill: {r.get('bill_no', '')} | Stock: ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_exp.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
-    for _, r in f_ho.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "6. Owner Handover", "Details": f"Handover: ₹{r['handover_to_owner']:,.0f} | Counter Retained: ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
-
-    if unified_rows:
-        df_unified = pd.DataFrame(unified_rows).sort_values(by=["Date_Sort", "ID"], ascending=True).drop(columns=["Date_Sort"])
-        st.dataframe(df_unified, use_container_width=True)
-        
-        render_report_downloads(
-            f"overall_{sel_month}",
-            f"SLGM_Report_{sel_month}",
-            df_unified,
-            summary_rows=breakdown_df.to_dict("records"),
-        )
-        full_wb = build_excel_bytes(
-            {
-                "1_OP_Sale": append_grand_total_row(f_op),
-                "2_Dr_Fees": append_grand_total_row(f_dr),
-                "3_IP_Sale": append_grand_total_row(f_ip),
-                "4_Distributor": append_grand_total_row(f_dist),
-                "5_Expendature": append_grand_total_row(f_exp),
-                "6_Handover": append_grand_total_row(f_ho),
-            },
-            summary_rows=breakdown_df.to_dict("records"),
-        )
-        if full_wb is not None:
-            st.download_button(
-                label=f"📦 Download All Sheets Workbook (SLGM_All_Sheets_{sel_month}.xlsx)",
-                data=full_wb,
-                file_name=f"SLGM_All_Sheets_{sel_month}.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                use_container_width=True,
-                key=f"dl_full_wb_{sel_month}",
-            )
-    else:
-        st.info("ఎంచుకున్న కాలపరిమితిలో ఇంకా లావాదేవీలు నమోదు కాలేదు.")
-
-    st.divider()
-    st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్")
-    if st.button("✨ AI ఆడిట్ రిపోర్ట్ తయారు చేయండి", type="primary"):
-        with st.spinner("Gemini AI మొత్తం లెక్కలను పరిశీలిస్తోంది..."):
-            prompt = f"""
-            నీవు Sri Lakshmi Gayatri Medicals హాస్పిటల్ ఫార్మసీ ఆడిటర్‌వి. క్రింది {sel_month} నెల డేటా ఆధారంగా ఓనర్‌కు స్పష్టమైన తెలుగులో ఆడిట్ రిపోర్ట్ ఇవ్వండి:
-            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
-            - Dr Fees: Cash ₹{tot_dr_c:,.0f}, PhonePe ₹{tot_dr_p:,.0f}
-            - IP Sale: Cash ₹{tot_ip_c:,.0f}, PhonePe ₹{tot_ip_p:,.0f}, Pending IP Balance ₹{tot_ip_bal:,.0f}
-            - Distributor Stock: ₹{tot_dist_stock:,.0f}, Paid Cash: ₹{tot_dist_c:,.0f}, Paid PhonePe: ₹{tot_dist_p:,.0f}, Pending Balance: ₹{tot_dist_bal:,.0f}
-            - Cash Expenditure: ₹{tot_exp_c:,.0f}
-            - Owner Handover: ₹{tot_ho_owner:,.0f}
-            ముఖ్య అంశాలు, పెండింగ్ బ్యాలెన్స్‌లు మరియు 3 ఆర్థిక సలహాలు ఇవ్వండి.
-            """
-            st.markdown(ask_gemini_ai(prompt))
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id",""), "Tab": "5. Expendature", "Details": f"{r.get('category', '')}
