@@ -643,22 +643,29 @@ if selected_tab == "1. OP Sale":
     op_total = op_cash + op_phonepe
 
     sel_iso = to_iso_date(op_date)
-    prev_op_today = float(df_op[df_op["date"].astype(str) == sel_iso]["total"].sum()) if not df_op.empty else 0.0
-    updated_op_today = prev_op_today + op_total
+    next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
 
-    m1, m2, m3 = st.columns(3)
-    m1.metric("ప్రస్తుత Cash", f"₹{op_cash:,.2f}")
-    m2.metric("ప్రస్తుత PhonePe", f"₹{op_phonepe:,.2f}")
-    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{op_total:,.2f}")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Entry ID", next_op_id)
+    m2.metric("ప్రస్తుత Cash", f"₹{op_cash:,.2f}")
+    m3.metric("ప్రస్తుత PhonePe", f"₹{op_phonepe:,.2f}")
+    m4.metric("ఈ ఎంట్రీ మొత్తం", f"₹{op_total:,.2f}")
 
-    if st.button("💾 OP Sale సేవ్ చేయండి", type="primary", use_container_width=True):
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_op_clicked = st.button("💾 OP Sale సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_op")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_op"):
+            reset_form_keys(["op_cash", "op_phonepe", "op_notes"])
+            st.rerun()
+
+    if save_op_clicked:
         if not op_date:
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif op_total <= 0:
             st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
         else:
             with st.spinner("సేవ్ అవుతోంది..."):
-                next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
                 res = call_backend({
                     "action": "add_op_sale",
                     "entry_id": next_op_id,
@@ -670,7 +677,7 @@ if selected_tab == "1. OP Sale":
                     "notes": op_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} తేదీ మొత్తం OP Sale: ₹{updated_op_today:,.2f}")
+                    st.success(f"✅ సేవ్ అయింది! ({next_op_id}) — {format_ddmmyyyy(sel_iso)} | ఈ ఎంట్రీ మొత్తం: ₹{op_total:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
@@ -704,23 +711,29 @@ elif selected_tab == "2. Dr Fees":
 
     dr_total = dr_cash + dr_phonepe
     sel_iso = to_iso_date(dr_date)
-    prev_dr_today = float(df_dr[df_dr["date"].astype(str) == sel_iso]["total"].sum()) if not df_dr.empty else 0.0
-    updated_dr_today = prev_dr_today + dr_total
+    next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", dr_date)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("ప్రస్తుత Cash", f"₹{dr_cash:,.2f}")
-    m2.metric("ప్రస్తుత PhonePe", f"₹{dr_phonepe:,.2f}")
-    m3.metric("ఈ ఎంట్రీ మొత్తం", f"₹{dr_total:,.2f}")
-    m4.metric(f"{format_ddmmyyyy(sel_iso)} అప్‌డేట్ టోటల్", f"₹{updated_dr_today:,.2f}", delta=f"+₹{dr_total:,.2f}" if dr_total > 0 else None)
+    m1.metric("Entry ID", next_dr_id)
+    m2.metric("ప్రస్తుత Cash", f"₹{dr_cash:,.2f}")
+    m3.metric("ప్రస్తుత PhonePe", f"₹{dr_phonepe:,.2f}")
+    m4.metric("ఈ ఎంట్రీ మొత్తం", f"₹{dr_total:,.2f}")
 
-    if st.button("💾 Dr Fees సేవ్ చేయండి", type="primary", use_container_width=True):
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_dr_clicked = st.button("💾 Dr Fees సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_dr")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_dr"):
+            reset_form_keys(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"])
+            st.rerun()
+
+    if save_dr_clicked:
         if not dr_date:
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif dr_total <= 0:
             st.warning("దయచేసి Cash లేదా PhonePe మొత్తం ఎంటర్ చేయండి.")
         else:
             with st.spinner("సేవ్ అవుతోంది..."):
-                next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", dr_date)
                 res = call_backend({
                     "action": "add_dr_fee",
                     "entry_id": next_dr_id,
@@ -733,7 +746,7 @@ elif selected_tab == "2. Dr Fees":
                     "notes": dr_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} తేదీ మొత్తం Dr Fees: ₹{updated_dr_today:,.2f}")
+                    st.success(f"✅ సేవ్ అయింది! ({next_dr_id}) — {format_ddmmyyyy(sel_iso)} | ఈ ఎంట్రీ మొత్తం: ₹{dr_total:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
@@ -843,25 +856,32 @@ elif selected_tab == "3. IP Sale":
 
     ip_total_paid = ip_cash_paid + ip_phonepe_paid
     ip_balance = max(0.0, ip_total_bill - ip_total_paid)
-    new_overall_pat_bal = max(0.0, prev_pat_bal + ip_balance)
+    next_ip_id = generate_sequential_entry_id("IP", df_ip, "entry_id", ip_entry_date)
 
     if ip_total_paid > ip_total_bill and ip_total_bill > 0:
         st.caption("ℹ️ కట్టిన మొత్తం బిల్లు కంటే ఎక్కువగా ఉన్నప్పటికీ బ్యాలెన్స్ ₹0.00 గా చూపబడుతోంది.")
 
     k1, k2, k3, k4 = st.columns(4)
-    k1.metric("ఈ బిల్లు మొత్తం", f"₹{ip_total_bill:,.2f}")
-    k2.metric("ఈసారి కట్టినది (Paid)", f"₹{ip_total_paid:,.2f}", delta=f"Cash: ₹{ip_cash_paid:,.0f} | UPI: ₹{ip_phonepe_paid:,.0f}")
-    k3.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{ip_balance:,.2f}")
-    k4.metric("పేషెంట్ మొత్తం అప్‌డేట్ బ్యాలెన్స్", f"₹{new_overall_pat_bal:,.2f}")
+    k1.metric("Entry ID", next_ip_id)
+    k2.metric("ఈ బిల్లు మొత్తం", f"₹{ip_total_bill:,.2f}")
+    k3.metric("ఈసారి కట్టినది (Paid)", f"₹{ip_total_paid:,.2f}", delta=f"Cash: ₹{ip_cash_paid:,.0f} | UPI: ₹{ip_phonepe_paid:,.0f}")
+    k4.metric("ఈ ఎంట్రీ బ్యాలెన్స్", f"₹{ip_balance:,.2f}")
 
-    if st.button("💾 IP Sale ఎంట్రీ సేవ్ చేయండి", type="primary", use_container_width=True):
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_ip_clicked = st.button("💾 IP Sale ఎంట్రీ సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_ip")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_ip"):
+            reset_form_keys(["ip_notes", "ip_total_bill", "ip_cash_paid", "ip_phonepe_paid", "ip_p_name_new", "ip_num_new", "ip_room_new"])
+            st.rerun()
+
+    if save_ip_clicked:
         if not ip_entry_date:
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif not patient_name.strip() or not ip_num.strip():
             st.warning("దయచేసి Patient Name మరియు IP Number తప్పనిసరిగా ఎంటర్ చేయండి!")
         else:
             with st.spinner("IP Sale సేవ్ అవుతోంది..."):
-                next_ip_id = generate_sequential_entry_id("IP", df_ip, "entry_id", ip_entry_date)
                 res = call_backend({
                     "action": "add_ip_sale",
                     "entry_id": next_ip_id,
@@ -880,7 +900,7 @@ elif selected_tab == "3. IP Sale":
                     "notes": ip_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ IP Sale సేవ్ అయింది! {patient_name} అప్‌డేట్ బ్యాలెన్స్: ₹{new_overall_pat_bal:,.2f}")
+                    st.success(f"✅ IP Sale సేవ్ అయింది! ({next_ip_id}) — {patient_name}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
@@ -971,15 +991,23 @@ elif selected_tab == "4. Distributor payments":
 
     total_paid_now = paid_cash + paid_phonepe
     bal_now = max(0.0, stock_amt - total_paid_now)
-    updated_dist_bal = max(0.0, prev_dist_bal + bal_now)
+    next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Stock Amount", f"₹{stock_amt:,.2f}")
-    m2.metric("Paid Amount (Cash + UPI)", f"₹{total_paid_now:,.2f}")
-    m3.metric("ఈ బిల్లు బ్యాలెన్స్", f"₹{bal_now:,.2f}")
-    m4.metric(f"{dist_name or 'Distributor'} అప్‌డేట్ బ్యాలెన్స్", f"₹{updated_dist_bal:,.2f}")
+    m1.metric("Entry ID", next_dist_id)
+    m2.metric("Stock Amount", f"₹{stock_amt:,.2f}")
+    m3.metric("Paid Amount (Cash + UPI)", f"₹{total_paid_now:,.2f}")
+    m4.metric("ఈ బిల్లు బ్యాలెన్స్", f"₹{bal_now:,.2f}")
 
-    if st.button("💾 Distributor Payment సేవ్ చేయండి", type="primary", use_container_width=True):
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_dist_clicked = st.button("💾 Distributor Payment సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_dist")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_dist"):
+            reset_form_keys(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe", "new_dist_inline"])
+            st.rerun()
+
+    if save_dist_clicked:
         if not d_date:
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif not dist_name:
@@ -990,7 +1018,6 @@ elif selected_tab == "4. Distributor payments":
             if dist_name not in st.session_state["custom_distributors"]:
                 st.session_state["custom_distributors"].append(dist_name)
             with st.spinner("సేవ్ అవుతోంది..."):
-                next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
                 res = call_backend({
                     "action": "add_dist_txn",
                     "txn_id": next_dist_id,
@@ -1008,7 +1035,7 @@ elif selected_tab == "4. Distributor payments":
                     "notes": d_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! {dist_name} తాజా బ్యాలెన్స్: ₹{updated_dist_bal:,.2f}")
+                    st.success(f"✅ సేవ్ అయింది! ({next_dist_id}) — {dist_name}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
@@ -1077,21 +1104,27 @@ elif selected_tab == "5. Expendature":
     exp_notes = st.text_input("ఖర్చు వివరాలు (Description)*", placeholder="ఉదా: ఉదయం స్టాఫ్ టీ & టిఫిన్ ఖర్చు", key="exp_notes")
 
     sel_iso = to_iso_date(exp_date)
-    prev_exp_today = float(df_exp[df_exp["date"].astype(str) == sel_iso]["cash_amount"].sum()) if not df_exp.empty else 0.0
-    updated_exp_today = prev_exp_today + exp_cash_amt
+    next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
 
     e1, e2 = st.columns(2)
-    e1.metric("ఈ ఎంట్రీ Cash ఖర్చు", f"₹{exp_cash_amt:,.2f}")
-    e2.metric(f"{format_ddmmyyyy(sel_iso)} మొత్తం అప్‌డేట్ ఖర్చు", f"₹{updated_exp_today:,.2f}", delta=f"+₹{exp_cash_amt:,.2f}" if exp_cash_amt > 0 else None)
+    e1.metric("Entry ID", next_exp_id)
+    e2.metric("ఈ ఎంట్రీ Cash ఖర్చు", f"₹{exp_cash_amt:,.2f}")
 
-    if st.button("💾 Cash Expenditure సేవ్ చేయండి", type="primary", use_container_width=True):
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_exp_clicked = st.button("💾 Cash Expenditure సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_exp")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_exp"):
+            reset_form_keys(["exp_cash_amt", "exp_notes"])
+            st.rerun()
+
+    if save_exp_clicked:
         if not exp_date:
             st.warning("దయచేసి తేదీ (Date) తప్పనిసరిగా ఎంచుకోండి!")
         elif exp_cash_amt <= 0:
             st.warning("దయచేసి క్యాష్ ఖర్చు మొత్తం (₹) ఎంటర్ చేయండి.")
         else:
             with st.spinner("ఖర్చు వివరాలు సేవ్ అవుతున్నాయి..."):
-                next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
                 res = call_backend({
                     "action": "add_expenditure",
                     "entry_id": next_exp_id,
@@ -1102,7 +1135,7 @@ elif selected_tab == "5. Expendature":
                     "notes": exp_notes
                 })
                 if res.get("status") == "success":
-                    st.success(f"✅ సేవ్ అయింది! {format_ddmmyyyy(sel_iso)} మొత్తం Cash ఖర్చులు: ₹{updated_exp_today:,.2f}")
+                    st.success(f"✅ సేవ్ అయింది! ({next_exp_id}) — {format_ddmmyyyy(sel_iso)} | Cash ఖర్చు: ₹{exp_cash_amt:,.2f}")
                     st.rerun()
                 else:
                     st.error(res.get("message"))
@@ -1186,9 +1219,19 @@ elif selected_tab == "6. Owner Handover":
     else:
         st.success("✅ క్యాష్ లెక్క 100% ఖచ్చితంగా సరిపోయింది (Tally Matched)!")
 
-    if st.button("💾 Owner Handover సేవ్ చేయండి", type="primary", use_container_width=True):
+    next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date)
+    st.metric("Entry ID", next_ho_id)
+
+    b_save, b_reset = st.columns([3, 1])
+    with b_save:
+        save_ho_clicked = st.button("💾 Owner Handover సేవ్ చేయండి", type="primary", use_container_width=True, key="btn_save_ho")
+    with b_reset:
+        if st.button("🔄 Reset", use_container_width=True, key="btn_reset_ho"):
+            reset_form_keys(["ho_open", "ho_actual", "ho_amt", "ho_notes"])
+            st.rerun()
+
+    if save_ho_clicked:
         with st.spinner("హ్యాండోవర్ వివరాలు సేవ్ అవుతున్నాయి..."):
-            next_ho_id = generate_sequential_entry_id("HO", df_handover, "entry_id", ho_date)
             res = call_backend({
                 "action": "add_handover",
                 "entry_id": next_ho_id,
