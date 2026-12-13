@@ -233,6 +233,42 @@ st.markdown(f"""
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
+STAFF_PIN = str(st.secrets.get("STAFF_PIN", "1111")).strip()
+OWNER_PIN = str(st.secrets.get("OWNER_PIN", "9999")).strip()
+
+def render_login_gate():
+    if st.session_state.get("auth_role") in ("staff", "owner"):
+        return True
+
+    st.markdown("### 🔐 లాగిన్ / Staff & Owner Login Gate")
+    st.info("ఈ యాప్ మా స్టాఫ్ మరియు ఓనర్ కోసం మాత్రమే. దయచేసి మీ రోల్ మరియు PIN ఎంటర్ చేయండి.")
+
+    with st.form("login_gate_form", clear_on_submit=False):
+        role_choice = st.selectbox("లాగిన్ రకం / Login As", ["Staff (సిబ్బంది)", "Owner (ఓనర్)"])
+        staff_user = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES)
+        entered_pin = st.text_input("PIN ఎంటర్ చేయండి / Enter PIN", type="password", placeholder="••••")
+        submitted = st.form_submit_button("🔓 లాగిన్ అవ్వండి / Login", type="primary", use_container_width=True)
+
+    if submitted:
+        pin_clean = str(entered_pin or "").strip()
+        if role_choice.startswith("Owner"):
+            if pin_clean == OWNER_PIN and OWNER_PIN:
+                st.session_state["auth_role"] = "owner"
+                st.session_state["auth_user"] = "Owner"
+                st.session_state["owner_unlocked"] = True
+                st.rerun()
+            else:
+                st.error("❌ తప్పు Owner PIN!")
+        else:
+            if (pin_clean == STAFF_PIN and STAFF_PIN) or (pin_clean == OWNER_PIN and OWNER_PIN):
+                st.session_state["auth_role"] = "staff"
+                st.session_state["auth_user"] = staff_user
+                st.session_state["owner_unlocked"] = (pin_clean == OWNER_PIN)
+                st.rerun()
+            else:
+                st.error("❌ తప్పు Staff PIN!")
+
+    st.stop()
 
 def call_backend(payload: dict):
     if not APPS_SCRIPT_URL:
