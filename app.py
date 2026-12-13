@@ -359,11 +359,20 @@ def render_login_gate():
 def get_staff_dropdown_config():
     logged_user = str(st.session_state.get("auth_user", "") or "").strip()
     is_owner = (st.session_state.get("auth_role") == "owner")
+    if not is_owner and logged_user:
+        return [logged_user], 0, True
     opts = list(STAFF_NAMES)
     if is_owner and OWNER_NAME and OWNER_NAME not in opts:
         opts = [OWNER_NAME] + opts
     default_idx = opts.index(logged_user) if logged_user in opts else 0
-    return opts, default_idx
+    return opts, default_idx, False
+
+def render_staff_selector(label: str, key: str):
+    opts, idx, is_locked = get_staff_dropdown_config()
+    if is_locked:
+        st.text_input(label, value=opts[0], disabled=True, key=f"{key}_locked")
+        return opts[0]
+    return st.selectbox(label, opts, index=idx, key=key)
 
 def call_backend(payload: dict):
     if not APPS_SCRIPT_URL:
@@ -371,10 +380,14 @@ def call_backend(payload: dict):
     enriched = dict(payload or {})
     auth_user = str(st.session_state.get("auth_user", "") or "").strip()
     auth_role = str(st.session_state.get("auth_role", "") or "").strip()
-    if auth_user and not enriched.get("actor_name"):
-        enriched["actor_name"] = auth_user
-    if auth_role and not enriched.get("actor_role"):
-        enriched["actor_role"] = auth_role
+    if auth_user:
+        enriched["logged_in_as"] = auth_user
+        if not enriched.get("actor_name"):
+            enriched["actor_name"] = auth_user
+    if auth_role:
+        enriched["logged_in_role"] = auth_role
+        if not enriched.get("actor_role"):
+            enriched["actor_role"] = auth_role
     if enriched.get("action") == "delete_entry" and auth_user and not enriched.get("deleted_by"):
         enriched["deleted_by"] = auth_user
     try:
@@ -992,7 +1005,7 @@ _logout_l, _logout_r = st.columns([5, 1])
 with _logout_l:
     st.caption(
         f"👤 లాగిన్ అయినవారు: **{st.session_state.get('auth_user', '')}** "
-        f"({str(st.session_state.get('auth_role', '')).upper()})"
+        f"({str(st.session_state.get('auth_role', '')).upper()}) — స్టాఫ్ పేరు లాక్ చేయబడింది."
     )
 with _logout_r:
     if st.button("🔒 Logout", key="btn_logout_top", use_container_width=True):
@@ -1057,8 +1070,7 @@ if selected_tab == "1. OP Sale":
         op_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
         op_cash = amount_input("క్యాష్ / Cash (₹)", key="op_cash")
     with c2:
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        op_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="op_staff")
+        op_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "op_staff")
         op_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="op_phonepe")
 
     op_notes = st.text_input("వివరాలు / Notes & Remarks (Optional)", placeholder="ఉదా: OP సేల్స్ / Ex: Morning & Evening OP Sales", key=_widget_key("op_notes"))
@@ -1136,8 +1148,7 @@ elif selected_tab == "2. Dr Fees":
         dr_name = st.text_input("డాక్టర్ పేరు / Doctor Name (Optional)", placeholder="ఉదా: Dr. రమేష్ / Ex: Dr. Ramesh", key=_widget_key("dr_name"))
         dr_cash = amount_input("క్యాష్ / Cash (₹)", key="dr_cash")
     with c2:
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        dr_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="dr_staff")
+        dr_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "dr_staff")
         dr_notes = st.text_input("వివరాలు & OP కౌంట్ / Notes & OP Count (Optional)", placeholder="ఉదా: 25 పేషెంట్లు / Ex: 25 Patients", key=_widget_key("dr_notes"))
         dr_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="dr_phonepe")
 
@@ -1266,8 +1277,7 @@ elif selected_tab == "3. IP Sale":
             ip_num = st.text_input("IP నంబర్ / IP Number*", placeholder="ఉదా: IP-2026-104", key=_widget_key("ip_num_new"))
 
     with c2:
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        ip_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="ip_staff")
+        ip_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "ip_staff")
         if is_existing_pat:
             room_num = st.text_input("రూమ్ నంబర్ / Room Number", value=patient_records[selected_patient_opt]["room_num"], key=_widget_key("ip_room_ex"))
             try:
@@ -1442,8 +1452,7 @@ elif selected_tab == "4. Distributor payments":
     c1, c2, c3 = st.columns(3)
     with c1:
         d_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        d_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="d_staff")
+        d_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "d_staff")
     with c2:
         bill_no = st.text_input("బిల్ నంబర్ / Bill Number", placeholder="INV-2045", key=_widget_key("d_bill"))
         stock_amt = amount_input("స్టాక్ మొత్తం / Stock Amount (₹)", key="d_stock")
@@ -1579,8 +1588,7 @@ elif selected_tab == "5. Expendature":
             "ఇతర ఖర్చులు / Advance & Other Expenses"
         ])
     with c2:
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        exp_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="exp_staff")
+        exp_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "exp_staff")
         exp_cash_amt = amount_input("క్యాష్ ఖర్చు మొత్తం / Cash Expenditure (₹)*", key="exp_cash_amt")
 
     exp_notes = st.text_input("ఖర్చు వివరాలు / Expense Description*", placeholder="ఉదా: స్టాఫ్ టీ & టిఫిన్ / Ex: Staff Tea & Tiffin", key=_widget_key("exp_notes"))
@@ -1659,8 +1667,7 @@ elif selected_tab == "6. Owner Handover":
     with c1:
         ho_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
     with c2:
-        _s_opts, _s_idx = get_staff_dropdown_config()
-        ho_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="ho_staff")
+        ho_staff = render_staff_selector("సిబ్బంది పేరు / Staff Name", "ho_staff")
 
     sel_d_str = to_iso_date(ho_date)
     sel_ddmmyyyy = format_ddmmyyyy(sel_d_str)
