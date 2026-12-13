@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Single-Line Nav on Desktop, Easy Tap/Scroll on Mobile)
+# 2. CSS (Single-Line Nav Centered, Horizontal Scroll Tables on Mobile)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -155,7 +155,7 @@ st.markdown("""
         flex-shrink: 0 !important;
     }
 
-    /* Mobile-friendly Navigation Bar (<= 768px) */
+    /* Mobile-friendly Navigation & Horizontal Tables (<= 768px) */
     @media (max-width: 768px) {
         .block-container {
             padding-left: 0.65rem !important;
@@ -179,8 +179,22 @@ st.markdown("""
             background: rgba(255, 255, 255, 0.05) !important;
             border: 1px solid rgba(94, 234, 212, 0.2) !important;
         }
-        .tbl-card {
+        /* Keep custom table rows horizontal & scrollable on mobile */
+        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) {
             overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+            padding-bottom: 6px !important;
+        }
+        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) [data-testid="stHorizontalBlock"] {
+            flex-wrap: nowrap !important;
+            flex-direction: row !important;
+            min-width: 780px !important;
+            width: max-content !important;
+        }
+        [data-testid="stVerticalBlock"]:has(.slgm-tbl-marker) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+            flex: 0 0 auto !important;
+            min-width: 92px !important;
+            width: auto !important;
         }
     }
 
@@ -658,148 +672,149 @@ def render_editable_entries_table(
             col_weights.append(1.0)
     col_weights.append(0.85)
 
-    st.markdown("<div class='tbl-card'>", unsafe_allow_html=True)
-    hdr_cols = st.columns(col_weights)
-    for idx_c, c in enumerate(base_cols):
-        hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
-    hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
-    st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'>", unsafe_allow_html=True)
-
-    for r_idx in range(len(disp_df)):
-        row_disp = disp_df.iloc[r_idx]
-        row_raw = raw_sorted.iloc[r_idx].to_dict()
-        real_id = str(row_raw.get(id_col, "")).strip()
-        is_editing = (editing_real_id == real_id and real_id != "")
-
-        row_cols = st.columns(col_weights)
+    with st.container():
+        st.markdown("<div class='slgm-tbl-marker tbl-card'>", unsafe_allow_html=True)
+        hdr_cols = st.columns(col_weights)
         for idx_c, c in enumerate(base_cols):
-            val = row_disp[c]
-            if c in ("date", "admit_date", "discharge_date"):
-                val_str = format_ddmmyyyy(val)
-            elif isinstance(val, (int, float)) and c not in (id_col, "ip_num", "room_num", "bill_no"):
-                val_str = f"₹{float(val):,.0f}" if float(val).is_integer() else f"₹{float(val):,.2f}"
-            else:
-                val_str = str(val)
-            row_cols[idx_c].markdown(f"<div class='tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
+            hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
+        hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
+        st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'>", unsafe_allow_html=True)
 
-        with row_cols[-1]:
-            b1, b2 = st.columns(2)
-            with b1:
-                if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Edit"):
-                    st.session_state[edit_state_key] = None if is_editing else real_id
-                    st.rerun()
-            with b2:
-                del_clicked = st.button("🗑️", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete")
+        for r_idx in range(len(disp_df)):
+            row_disp = disp_df.iloc[r_idx]
+            row_raw = raw_sorted.iloc[r_idx].to_dict()
+            real_id = str(row_raw.get(id_col, "")).strip()
+            is_editing = (editing_real_id == real_id and real_id != "")
 
-        if del_clicked:
-            if not real_id:
-                st.warning("Entry ID missing.")
-            else:
-                res_d = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id})
-                if res_d.get("status") != "success" and str(row_disp[id_col]).strip() and str(row_disp[id_col]).strip() != real_id:
-                    res_d = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": str(row_disp[id_col]).strip()})
-                if res_d.get("status") == "success":
-                    if st.session_state.get(edit_state_key) == real_id:
-                        st.session_state[edit_state_key] = None
-                    st.toast("Entry deleted.")
-                    st.rerun()
+            row_cols = st.columns(col_weights)
+            for idx_c, c in enumerate(base_cols):
+                val = row_disp[c]
+                if c in ("date", "admit_date", "discharge_date"):
+                    val_str = format_ddmmyyyy(val)
+                elif isinstance(val, (int, float)) and c not in (id_col, "ip_num", "room_num", "bill_no"):
+                    val_str = f"₹{float(val):,.0f}" if float(val).is_integer() else f"₹{float(val):,.2f}"
                 else:
-                    st.error(res_d.get("message"))
+                    val_str = str(val)
+                row_cols[idx_c].markdown(f"<div class='tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
 
-        if is_editing:
-            with st.container(border=True):
-                st.markdown(f"**Edit Entry: `{row_disp[id_col]}`**")
-                ed_cols = st.columns(min(4, max(2, len(editable_fields))))
-                updated_vals = {}
-                for f_i, f_spec in enumerate(editable_fields):
-                    fname = f_spec["name"]
-                    flabel = f_spec["label"]
-                    ftype = f_spec.get("type", "text")
-                    cur_val = row_raw.get(fname, "")
-                    with ed_cols[f_i % len(ed_cols)]:
-                        if ftype == "float":
-                            cur_num = max(0.0, float(cur_val or 0.0))
-                            init_ed_str = f"{cur_num:.2f}" if cur_num > 0 else ""
-                            raw_ed_num = st.text_input(
-                                flabel,
-                                value=init_ed_str,
-                                placeholder="0.00",
-                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
-                            )
-                            cleaned_ed = str(raw_ed_num).replace(",", "").strip()
-                            if not cleaned_ed:
-                                updated_vals[fname] = 0.0
-                            else:
-                                try:
-                                    updated_vals[fname] = max(0.0, float(cleaned_ed))
-                                except ValueError:
-                                    updated_vals[fname] = cur_num
-                        elif ftype == "select":
-                            locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
-                            if fname == "staff_name" and _is_strict_staff_session() and locked_staff:
-                                st.text_input(flabel, value=locked_staff, disabled=True, key=f"ed_inp_{tab_key}_{real_id}_{fname}_locked")
-                                updated_vals[fname] = locked_staff
-                            else:
-                                opts = f_spec.get("options", [])
-                                if str(cur_val) and str(cur_val) not in opts:
-                                    opts = [str(cur_val)] + list(opts)
-                                idx_opt = opts.index(str(cur_val)) if str(cur_val) in opts else 0
-                                updated_vals[fname] = st.selectbox(flabel, opts, index=idx_opt, key=f"ed_inp_{tab_key}_{real_id}_{fname}")
-                        elif ftype == "date":
-                            try:
-                                d_init = datetime.strptime(str(cur_val)[:10], "%Y-%m-%d").date()
-                            except Exception:
-                                d_init = date.today()
-                            d_picked = st.date_input(flabel, value=d_init, format="DD/MM/YYYY", key=f"ed_inp_{tab_key}_{real_id}_{fname}")
-                            updated_vals[fname] = to_iso_date(d_picked)
-                        else:
-                            updated_vals[fname] = st.text_input(flabel, value=str(cur_val or ""), key=f"ed_inp_{tab_key}_{real_id}_{fname}")
-
-                c_sv2, c_cn2 = st.columns([2, 1])
-                with c_sv2:
-                    save_box_clicked = st.button("Save Changes", type="primary", use_container_width=True, key=f"ed_box_sv_{tab_key}_{real_id}")
-                with c_cn2:
-                    if st.button("Cancel", use_container_width=True, key=f"ed_box_cn_{tab_key}_{real_id}"):
-                        st.session_state[edit_state_key] = None
+            with row_cols[-1]:
+                b1, b2 = st.columns(2)
+                with b1:
+                    if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Edit"):
+                        st.session_state[edit_state_key] = None if is_editing else real_id
                         st.rerun()
+                with b2:
+                    del_clicked = st.button("🗑️", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete")
 
-                if save_box_clicked:
-                    final_updates = dict(updated_vals)
-                    if recalc_fn is not None:
-                        final_updates = recalc_fn(row_raw, final_updates)
-                    _diff_parts = []
-                    for _k_d, _new_v_d in final_updates.items():
-                        _old_v_d = row_raw.get(_k_d, "")
-                        _os, _ns = str(_old_v_d).strip(), str(_new_v_d).strip()
-                        try:
-                            _of = float(str(_old_v_d).replace(",", "").strip())
-                            _nf = float(str(_new_v_d).replace(",", "").strip())
-                            if abs(_of - _nf) > 1e-6:
-                                _diff_parts.append(f"{_k_d}: {_of:g} -> {_nf:g}")
-                            continue
-                        except Exception:
-                            pass
-                        if _os != _ns:
-                            _diff_parts.append(f"{_k_d}: '{_os}' -> '{_ns}'")
-                    _change_summary = " | ".join(_diff_parts) if _diff_parts else "No field value changed"
-                    _actor_u = str(st.session_state.get("staff_locked_user") or st.session_state.get("auth_user") or "").strip()
-                    _role_u = "staff" if _is_strict_staff_session() else str(st.session_state.get("auth_role") or "").strip()
-                    res_u = _update_row_in_sheet(
-                        sheet_name,
-                        row_raw,
-                        {**final_updates, "change_details": _change_summary, "actor_name": _actor_u, "actor_role": _role_u},
-                        id_col,
-                        add_action,
-                        target_id_for_sheet=str(row_disp[id_col]),
-                    )
-                    if res_u.get("status") == "success":
-                        st.session_state[edit_state_key] = None
-                        st.toast("Changes saved.")
+            if del_clicked:
+                if not real_id:
+                    st.warning("Entry ID missing.")
+                else:
+                    res_d = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": real_id})
+                    if res_d.get("status") != "success" and str(row_disp[id_col]).strip() and str(row_disp[id_col]).strip() != real_id:
+                        res_d = call_backend({"action": "delete_entry", "sheet_name": sheet_name, "entry_id": str(row_disp[id_col]).strip()})
+                    if res_d.get("status") == "success":
+                        if st.session_state.get(edit_state_key) == real_id:
+                            st.session_state[edit_state_key] = None
+                        st.toast("Entry deleted.")
                         st.rerun()
                     else:
-                        st.error(res_u.get("message"))
+                        st.error(res_d.get("message"))
 
-    st.markdown("</div>", unsafe_allow_html=True)
+            if is_editing:
+                with st.container(border=True):
+                    st.markdown(f"**Edit Entry: `{row_disp[id_col]}`**")
+                    ed_cols = st.columns(min(4, max(2, len(editable_fields))))
+                    updated_vals = {}
+                    for f_i, f_spec in enumerate(editable_fields):
+                        fname = f_spec["name"]
+                        flabel = f_spec["label"]
+                        ftype = f_spec.get("type", "text")
+                        cur_val = row_raw.get(fname, "")
+                        with ed_cols[f_i % len(ed_cols)]:
+                            if ftype == "float":
+                                cur_num = max(0.0, float(cur_val or 0.0))
+                                init_ed_str = f"{cur_num:.2f}" if cur_num > 0 else ""
+                                raw_ed_num = st.text_input(
+                                    flabel,
+                                    value=init_ed_str,
+                                    placeholder="0.00",
+                                    key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                                )
+                                cleaned_ed = str(raw_ed_num).replace(",", "").strip()
+                                if not cleaned_ed:
+                                    updated_vals[fname] = 0.0
+                                else:
+                                    try:
+                                        updated_vals[fname] = max(0.0, float(cleaned_ed))
+                                    except ValueError:
+                                        updated_vals[fname] = cur_num
+                            elif ftype == "select":
+                                locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+                                if fname == "staff_name" and _is_strict_staff_session() and locked_staff:
+                                    st.text_input(flabel, value=locked_staff, disabled=True, key=f"ed_inp_{tab_key}_{real_id}_{fname}_locked")
+                                    updated_vals[fname] = locked_staff
+                                else:
+                                    opts = f_spec.get("options", [])
+                                    if str(cur_val) and str(cur_val) not in opts:
+                                        opts = [str(cur_val)] + list(opts)
+                                    idx_opt = opts.index(str(cur_val)) if str(cur_val) in opts else 0
+                                    updated_vals[fname] = st.selectbox(flabel, opts, index=idx_opt, key=f"ed_inp_{tab_key}_{real_id}_{fname}")
+                            elif ftype == "date":
+                                try:
+                                    d_init = datetime.strptime(str(cur_val)[:10], "%Y-%m-%d").date()
+                                except Exception:
+                                    d_init = date.today()
+                                d_picked = st.date_input(flabel, value=d_init, format="DD/MM/YYYY", key=f"ed_inp_{tab_key}_{real_id}_{fname}")
+                                updated_vals[fname] = to_iso_date(d_picked)
+                            else:
+                                updated_vals[fname] = st.text_input(flabel, value=str(cur_val or ""), key=f"ed_inp_{tab_key}_{real_id}_{fname}")
+
+                    c_sv2, c_cn2 = st.columns([2, 1])
+                    with c_sv2:
+                        save_box_clicked = st.button("Save Changes", type="primary", use_container_width=True, key=f"ed_box_sv_{tab_key}_{real_id}")
+                    with c_cn2:
+                        if st.button("Cancel", use_container_width=True, key=f"ed_box_cn_{tab_key}_{real_id}"):
+                            st.session_state[edit_state_key] = None
+                            st.rerun()
+
+                    if save_box_clicked:
+                        final_updates = dict(updated_vals)
+                        if recalc_fn is not None:
+                            final_updates = recalc_fn(row_raw, final_updates)
+                        _diff_parts = []
+                        for _k_d, _new_v_d in final_updates.items():
+                            _old_v_d = row_raw.get(_k_d, "")
+                            _os, _ns = str(_old_v_d).strip(), str(_new_v_d).strip()
+                            try:
+                                _of = float(str(_old_v_d).replace(",", "").strip())
+                                _nf = float(str(_new_v_d).replace(",", "").strip())
+                                if abs(_of - _nf) > 1e-6:
+                                    _diff_parts.append(f"{_k_d}: {_of:g} -> {_nf:g}")
+                                continue
+                            except Exception:
+                                pass
+                            if _os != _ns:
+                                _diff_parts.append(f"{_k_d}: '{_os}' -> '{_ns}'")
+                        _change_summary = " | ".join(_diff_parts) if _diff_parts else "No field value changed"
+                        _actor_u = str(st.session_state.get("staff_locked_user") or st.session_state.get("auth_user") or "").strip()
+                        _role_u = "staff" if _is_strict_staff_session() else str(st.session_state.get("auth_role") or "").strip()
+                        res_u = _update_row_in_sheet(
+                            sheet_name,
+                            row_raw,
+                            {**final_updates, "change_details": _change_summary, "actor_name": _actor_u, "actor_role": _role_u},
+                            id_col,
+                            add_action,
+                            target_id_for_sheet=str(row_disp[id_col]),
+                        )
+                        if res_u.get("status") == "success":
+                            st.session_state[edit_state_key] = None
+                            st.toast("Changes saved.")
+                            st.rerun()
+                        else:
+                            st.error(res_u.get("message"))
+
+        st.markdown("</div>", unsafe_allow_html=True)
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     output = io.BytesIO()
