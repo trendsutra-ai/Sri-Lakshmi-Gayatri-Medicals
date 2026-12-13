@@ -1559,7 +1559,8 @@ elif selected_tab == "6. Owner Handover":
     with c1:
         ho_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="ho_date", on_change=reset_form_keys, args=(["ho_open", "ho_actual", "ho_amt", "ho_notes"],))
     with c2:
-        ho_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="ho_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        ho_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="ho_staff")
 
     sel_d_str = to_iso_date(ho_date)
     sel_ddmmyyyy = format_ddmmyyyy(sel_d_str)
