@@ -1398,7 +1398,7 @@ elif selected_tab == "3. IP Sale":
 # =============================================================================
 elif selected_tab == "4. Expendature":
     st.subheader("4. Expendature")
-    st.info("Daily Cash Expenditure — includes Distributor Payment in Category.")
+    st.info("Daily Cash Expenditure — Payments in Category.")
 
     def _submit_exp():
         st.session_state["_trigger_save_exp"] = True
