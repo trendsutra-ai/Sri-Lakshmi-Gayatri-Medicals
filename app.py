@@ -5,7 +5,7 @@ import plotly.express as px
 import base64
 import io
 import os
-from datetime import date, daatetime
+from datetime import date, datetime
 from google import genai
 
 # -----------------------------------------------------------------------------
