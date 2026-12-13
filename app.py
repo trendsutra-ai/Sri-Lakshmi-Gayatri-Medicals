@@ -232,7 +232,7 @@ st.markdown(f"""
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
-OWNER_NAMES = st.secrets.get("OWNER_NAMES", ["Dr, Ram Kumar", "Staff 2"])
+OWNER_NAMES = st.secrets.get("OWNER_NAMES", ["Dr, Ram Kumar", "OWNER 2"])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
 STAFF_PIN = str(st.secrets.get("STAFF_PIN", "1111")).strip()
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "9999")).strip()
