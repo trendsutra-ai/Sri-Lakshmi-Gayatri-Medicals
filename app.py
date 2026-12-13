@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Single-Line Nav Centered, Clean Table Styling, Compact Width)
+# 2. CSS (Single-Line Nav on Desktop, Easy Tap/Scroll on Mobile)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -113,7 +113,7 @@ st.markdown("""
         white-space: nowrap !important;
     }
 
-    /* Single-Line Centered Horizontal Navigation Bar Directly Below Banner */
+    /* Centered Horizontal Navigation Bar Directly Below Banner */
     [data-testid="stRadio"] {
         display: flex !important;
         flex-direction: row !important;
@@ -153,6 +153,35 @@ st.markdown("""
         font-size: 0.84rem !important;
         white-space: nowrap !important;
         flex-shrink: 0 !important;
+    }
+
+    /* Mobile-friendly Navigation Bar (<= 768px) */
+    @media (max-width: 768px) {
+        .block-container {
+            padding-left: 0.65rem !important;
+            padding-right: 0.65rem !important;
+            padding-top: 1.1rem !important;
+        }
+        div[role="radiogroup"] {
+            flex-wrap: wrap !important;
+            justify-content: center !important;
+            width: 100% !important;
+            overflow-x: visible !important;
+            gap: 6px !important;
+            padding: 8px !important;
+        }
+        div[role="radiogroup"] label {
+            padding: 8px 10px !important;
+            font-size: 0.86rem !important;
+            min-height: 38px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            background: rgba(255, 255, 255, 0.05) !important;
+            border: 1px solid rgba(94, 234, 212, 0.2) !important;
+        }
+        .tbl-card {
+            overflow-x: auto !important;
+        }
     }
 
     input::placeholder {
@@ -237,7 +266,7 @@ st.markdown(f"""
     {logo_html}
     <div class="banner-text-box">
         <div class="banner-title">Sri Lakshmi Gayatri Medicals</div>
-        <div class="banner-subtitle">Daily, Monthly Accounts, Distributor Payments &amp; Expenditure</div>
+        <div class="banner-subtitle">Daily, Monthly Accounts &amp; Expenditure</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
