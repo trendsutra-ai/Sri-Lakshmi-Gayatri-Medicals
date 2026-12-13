@@ -233,7 +233,11 @@ st.markdown(f"""
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
-STAFF_PIN = str(st.secrets.get("STAFF_PIN", "1111")).strip()
+_raw_staff_pin = st.secrets.get("STAFF_PIN", ["1111"])
+if isinstance(_raw_staff_pin, (list, tuple)):
+    STAFF_PINS = [str(p).strip() for p in _raw_staff_pin if str(p).strip()]
+else:
+    STAFF_PINS = [p.strip() for p in str(_raw_staff_pin or "").split(",") if p.strip()]
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "9999")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
