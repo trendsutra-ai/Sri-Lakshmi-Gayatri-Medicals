@@ -232,15 +232,38 @@ st.markdown(f"""
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
-STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
-_raw_staff_pin = st.secrets.get("STAFF_PIN", ["1111"])
+STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
+
+# Per-staff PINs (can also be overridden/extended via st.secrets["STAFF_PINS"] dict, e.g. {"Eswara Rao": "2222", ...})
+_DEFAULT_STAFF_PIN_MAP = {
+    "eswara rao": "2222",
+    "hemachandra": "3333",
+    "dinesh": "4444",
+}
+_secret_pin_map = st.secrets.get("STAFF_PINS", {})
+STAFF_PIN_MAP = {k.strip().lower(): str(v).strip() for k, v in _DEFAULT_STAFF_PIN_MAP.items()}
+if isinstance(_secret_pin_map, dict):
+    for _k, _v in _secret_pin_map.items():
+        if str(_k).strip() and str(_v).strip():
+            STAFF_PIN_MAP[str(_k).strip().lower()] = str(_v).strip()
+
+_raw_staff_pin = st.secrets.get("STAFF_PIN", ["2222", "3333", "4444", "5555"])
 if isinstance(_raw_staff_pin, (list, tuple)):
     STAFF_PINS = [str(p).strip() for p in _raw_staff_pin if str(p).strip()]
 else:
     STAFF_PINS = [p.strip() for p in str(_raw_staff_pin or "").split(",") if p.strip()]
-OWNER_PIN = str(st.secrets.get("OWNER_PIN", "9999")).strip()
+
+OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
+def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
+    pin_clean = str(entered_pin or "").strip()
+    if not pin_clean:
+        return False
+    name_key = str(staff_name or "").strip().lower()
+    if name_key in STAFF_PIN_MAP:
+        return pin_clean == STAFF_PIN_MAP[name_key]
+    return pin_clean in STAFF_PINS
 def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
         return True
@@ -274,16 +297,13 @@ def render_login_gate():
             else:
                 st.error("❌ తప్పు Owner PIN! దయచేసి సరైన Owner PIN ఎంటర్ చేయండి.")
         else:
-            owner_pin_clean = str(OWNER_PIN or "").strip()
-            staff_ok = bool(pin_clean and pin_clean in STAFF_PINS)
-            owner_ok = bool(owner_pin_clean and pin_clean == owner_pin_clean)
-            if staff_ok or owner_ok:
+            if _is_valid_staff_pin(selected_person, pin_clean):
                 st.session_state["auth_role"] = "staff"
                 st.session_state["auth_user"] = selected_person
-                st.session_state["owner_unlocked"] = owner_ok
+                st.session_state["owner_unlocked"] = False
                 st.rerun()
             else:
-                st.error("❌ తప్పు Staff PIN! దయచేసి సరైన Staff PIN ఎంటర్ చేయండి.")
+                st.error("❌ తప్పు Staff PIN! ఈ సిబ్బందికి కేటాయించిన సరైన PIN ఎంటర్ చేయండి.")
     st.stop()
 def get_staff_dropdown_config():
     logged_user = str(st.session_state.get("auth_user", "") or "").strip()
@@ -907,6 +927,20 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
 # 5. FETCH LIVE DATA FROM GOOGLE SHEETS
 # -----------------------------------------------------------------------------
 render_login_gate()
+
+_logout_l, _logout_r = st.columns([5, 1])
+with _logout_l:
+    st.caption(
+        f"👤 లాగిన్ అయినవారు: **{st.session_state.get('auth_user', '')}** "
+        f"({str(st.session_state.get('auth_role', '')).upper()})"
+    )
+with _logout_r:
+    if st.button("🔒 Logout", key="btn_logout_top", use_container_width=True):
+        st.session_state["auth_role"] = None
+        st.session_state["auth_user"] = None
+        st.session_state["owner_unlocked"] = False
+        st.rerun()
+
 all_res = call_backend({"action": "get_all_data"})
 
 if all_res.get("status") == "success":
