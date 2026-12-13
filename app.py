@@ -1167,7 +1167,7 @@ elif selected_tab == "2. Dr Fees":
     c1, c2 = st.columns(2)
     with c1:
         dr_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
-        dr_name = st.text_input("Doctor Name (Optional)", placeholder="Dr. Ramesh", key=_widget_key("dr_name"))
+        dr_name = st.text_input("Doctor Name (Optional)", placeholder="Dr. K V RAM KUMAR", key=_widget_key("dr_name"))
         dr_cash = amount_input("Cash (₹)", key="dr_cash", on_enter_callback=_submit_dr_fee)
     with c2:
         dr_staff = render_staff_selector("Staff Name", "dr_staff")
