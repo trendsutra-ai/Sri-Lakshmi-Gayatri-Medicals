@@ -1036,7 +1036,8 @@ elif selected_tab == "2. Dr Fees":
         dr_name = st.text_input("డాక్టర్ పేరు / Doctor Name (Optional)", placeholder="ఉదా: Dr. రమేష్ / Ex: Dr. Ramesh", key=_widget_key("dr_name"))
         dr_cash = amount_input("క్యాష్ / Cash (₹)", key="dr_cash")
     with c2:
-        dr_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="dr_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        dr_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="dr_staff")
         dr_notes = st.text_input("వివరాలు & OP కౌంట్ / Notes & OP Count (Optional)", placeholder="ఉదా: 25 పేషెంట్లు / Ex: 25 Patients", key=_widget_key("dr_notes"))
         dr_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="dr_phonepe")
 
