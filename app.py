@@ -6,11 +6,10 @@ import base64
 import io
 import os
 from datetime import date, datetime
-from google import genai
 from PIL import Image
 
 # -----------------------------------------------------------------------------
-# 1. PAGE CONFIG (Sidebar collapsed, full-width horizontal workspace)
+# 1. PAGE CONFIG (Compact, Full-Width, No Sidebar)
 # -----------------------------------------------------------------------------
 _favicon = "🏥"
 for _logo_file in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
@@ -29,7 +28,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CUSTOM CSS (No Sidebar, Centered Nav Below Banner, Crisp Tables & Card)
+# 2. COMPACT CSS (Small Inputs/Boxes, Centered Nav, Clean Banner, Full Card)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -47,27 +46,29 @@ st.markdown("""
 
     header[data-testid="stHeader"] {
         background: transparent !important;
+        height: 1.6rem !important;
+        min-height: 1.6rem !important;
     }
     .block-container {
-        padding-top: 1.8rem !important;
-        padding-bottom: 1.8rem !important;
-        max-width: 1380px !important;
+        padding-top: 1.2rem !important;
+        padding-bottom: 1.5rem !important;
+        max-width: 1260px !important;
     }
 
-    /* Banner Styling */
+    /* Banner Styling — Full visibility without clipping */
     .top-banner {
         background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
-        padding: 1rem 1.4rem;
-        border-radius: 12px;
+        padding: 0.75rem 1.2rem;
+        border-radius: 10px;
         color: #ffffff;
-        margin-bottom: 0.75rem;
+        margin-bottom: 0.65rem;
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 14px;
-        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
+        gap: 12px;
+        box-shadow: 0 3px 10px rgba(15, 118, 110, 0.22);
         text-align: center;
+        overflow: visible;
     }
     .banner-text-box {
         display: flex;
@@ -78,44 +79,60 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.65rem, 3vw, 2.5rem);
+        font-size: clamp(1.35rem, 2.3vw, 1.95rem);
         font-weight: 800;
-        line-height: 1.15;
+        line-height: 1.25;
     }
     .banner-subtitle {
-        margin: 3px 0 0 0;
+        margin: 2px 0 0 0;
         color: #ccfbf1;
-        font-size: clamp(0.95rem, 1.35vw, 1.15rem);
+        font-size: clamp(0.85rem, 1.15vw, 1.0rem);
         font-weight: 600;
+        line-height: 1.25;
     }
 
-    /* Single-line labels and crisp typography */
+    /* Compact Typography & Single-Line Labels */
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
-        font-size: 0.94rem !important;
-        line-height: 1.3 !important;
+        font-size: 0.86rem !important;
+        line-height: 1.25 !important;
     }
     label, .stTextInput label, .stSelectbox label, .stDateInput label,
     [data-testid="stMetricLabel"], .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
         white-space: nowrap !important;
+        margin-bottom: 0.15rem !important;
     }
-    input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
-        font-size: 0.94rem !important;
+    .stTextInput, .stSelectbox, .stDateInput {
+        margin-bottom: 0.35rem !important;
+    }
+    .stTextInput input, .stDateInput input {
+        min-height: 2.05rem !important;
+        height: 2.05rem !important;
+        padding: 0.25rem 0.55rem !important;
+        font-size: 0.86rem !important;
+    }
+    .stSelectbox [data-baseweb="select"] > div {
+        min-height: 2.05rem !important;
+        height: 2.05rem !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        font-size: 0.86rem !important;
     }
     [data-testid="stMetricValue"] {
-        font-size: 1.25rem !important;
+        font-size: 1.08rem !important;
         font-weight: 800 !important;
         white-space: nowrap !important;
     }
 
-    /* Centered Horizontal Navigation Bar Directly Below Banner */
+    /* Centered Horizontal Navigation Directly Below Banner */
     [data-testid="stRadio"] {
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
         width: 100% !important;
+        margin-bottom: 0.25rem !important;
     }
     [data-testid="stRadio"] > label {
         display: none !important;
@@ -129,17 +146,17 @@ st.markdown("""
         margin: 0 auto !important;
         width: fit-content !important;
         max-width: 100% !important;
-        gap: 8px !important;
+        gap: 6px !important;
         background-color: rgba(15, 118, 110, 0.08) !important;
-        padding: 8px 12px !important;
-        border-radius: 12px !important;
+        padding: 5px 10px !important;
+        border-radius: 10px !important;
         border: 1px solid rgba(15, 118, 110, 0.25) !important;
     }
     div[role="radiogroup"] label {
-        padding: 5px 10px !important;
-        border-radius: 8px !important;
+        padding: 3px 8px !important;
+        border-radius: 7px !important;
         font-weight: 700 !important;
-        font-size: 0.92rem !important;
+        font-size: 0.84rem !important;
         white-space: nowrap !important;
     }
 
@@ -149,25 +166,27 @@ st.markdown("""
     }
 
     .stButton>button, .stDownloadButton>button {
-        border-radius: 7px;
+        border-radius: 6px;
         font-weight: 700;
-        padding: 0.45rem 0.8rem;
-        font-size: 0.92rem !important;
+        padding: 0.32rem 0.65rem !important;
+        min-height: 2.15rem !important;
+        height: 2.15rem !important;
+        font-size: 0.85rem !important;
         white-space: nowrap !important;
     }
 
     /* Compact Edit & Delete icon buttons */
     button[kind="secondary"] {
-        padding: 0.06rem 0.3rem !important;
-        font-size: 0.78rem !important;
-        min-height: 1.5rem !important;
-        height: 1.5rem !important;
+        padding: 0.04rem 0.26rem !important;
+        font-size: 0.75rem !important;
+        min-height: 1.4rem !important;
+        height: 1.4rem !important;
         line-height: 1.0 !important;
-        border-radius: 5px !important;
+        border-radius: 4px !important;
     }
 
     [data-testid="stHorizontalBlock"] {
-        gap: 0.35rem !important;
+        gap: 0.45rem !important;
         align-items: center;
     }
 
@@ -176,70 +195,16 @@ st.markdown("""
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.86rem !important;
+        font-size: 0.82rem !important;
         padding: 2px 0;
     }
     .tbl-hdr {
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.84rem !important;
+        font-size: 0.80rem !important;
         font-weight: 700 !important;
         color: #5eead4;
-    }
-
-    /* WhatsApp Report Card with Top-Right Copy + Download Icon Buttons */
-    .wa-card {
-        background: #18181b;
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        border-radius: 10px;
-        padding: 12px 14px 14px 14px;
-        margin-top: 4px;
-        margin-bottom: 10px;
-    }
-    .wa-card-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 8px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    }
-    .wa-card-title {
-        font-size: 0.86rem;
-        font-weight: 700;
-        color: #99f6e4;
-    }
-    .wa-card-actions {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .wa-icon-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 30px;
-        height: 30px;
-        border-radius: 6px;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        background: #27272a;
-        color: #ffffff;
-        font-size: 0.92rem;
-        cursor: pointer;
-        text-decoration: none;
-    }
-    .wa-icon-btn:hover {
-        background: #0f766e;
-        border-color: #2dd4bf;
-    }
-    .wa-pre {
-        margin: 0;
-        white-space: pre-wrap;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.88rem;
-        line-height: 1.42;
-        color: #f4f4f5;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -261,9 +226,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:76px;height:76px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
+    f'style="width:54px;height:54px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -280,7 +245,6 @@ st.markdown(f"""
 # 4. SECRETS, AUTH & FAST BACKEND
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
-GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
 
 _DEFAULT_STAFF_PIN_MAP = {
@@ -345,78 +309,80 @@ def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
         return True
 
-    st.markdown("### Staff & Owner Login")
-    st.info("Authorized Staff and Owner access only. Select your role and enter PIN.")
+    _, mid_col, _ = st.columns([1.3, 1.4, 1.3])
+    with mid_col:
+        with st.container(border=True):
+            st.markdown("#### Staff & Owner Login")
+            st.caption("Authorized Staff and Owner access only.")
 
-    role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
-    is_owner_role = role_choice == "Owner"
-    name_label = "Owner Name" if is_owner_role else "Staff Name"
-    placeholder_name = "-- Select Name --"
-    if is_owner_role:
-        name_options = [OWNER_NAME]
-    else:
-        name_options = [placeholder_name] + [n for n in STAFF_NAMES if n != placeholder_name]
-
-    with st.form("login_gate_form", clear_on_submit=False):
-        selected_person = st.selectbox(name_label, name_options, index=0, key="login_person_select")
-        entered_pin = st.text_input("Enter PIN", type="password", placeholder="••••", key="login_pin_input")
-        submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
-
-    if submitted:
-        if not is_owner_role and selected_person == placeholder_name:
-            st.warning("Please select your name first.")
-            st.stop()
-        pin_clean = str(entered_pin or "").strip()
-        active_owner_pin = _get_effective_owner_pin()
-        if is_owner_role:
-            if pin_clean == active_owner_pin and active_owner_pin:
-                st.session_state["auth_role"] = "owner"
-                st.session_state["auth_user"] = selected_person
-                st.session_state["staff_locked_user"] = None
-                st.session_state["staff_session_locked"] = False
-                st.session_state["owner_unlocked"] = True
-                st.rerun()
+            role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
+            is_owner_role = role_choice == "Owner"
+            name_label = "Owner Name" if is_owner_role else "Staff Name"
+            placeholder_name = "-- Select Name --"
+            if is_owner_role:
+                name_options = [OWNER_NAME]
             else:
-                st.error("Invalid Owner PIN.")
-        else:
-            if _is_valid_staff_pin(selected_person, pin_clean):
-                st.session_state["auth_role"] = "staff"
-                st.session_state["auth_user"] = selected_person
-                st.session_state["staff_locked_user"] = selected_person
-                st.session_state["staff_session_locked"] = True
-                st.session_state["owner_unlocked"] = False
-                st.rerun()
-            else:
-                st.error("Invalid Staff PIN.")
+                name_options = [placeholder_name] + [n for n in STAFF_NAMES if n != placeholder_name]
 
-    with st.expander("Forgot or Reset PIN", expanded=False):
-        st.caption("Reset a PIN using Owner PIN. Also update Streamlit Secrets for permanent persistence.")
-        reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
-        r_col1, r_col2, r_col3 = st.columns(3)
-        with r_col1:
-            r_target = st.selectbox("Select Account", reset_target_options, key="reset_pin_target")
-        with r_col2:
-            r_owner_pin = st.text_input("Owner PIN", type="password", placeholder="••••", key="reset_confirm_owner_pin")
-        with r_col3:
-            r_new_pin = st.text_input("New PIN (4+ digits)", type="password", placeholder="••••", key="reset_new_pin_val")
+            with st.form("login_gate_form", clear_on_submit=False):
+                selected_person = st.selectbox(name_label, name_options, index=0, key="login_person_select")
+                entered_pin = st.text_input("Enter PIN", type="password", placeholder="••••", key="login_pin_input")
+                submitted = st.form_submit_button("Login", type="primary", use_container_width=True)
 
-        if st.button("Reset PIN", key="btn_do_reset_pin", use_container_width=True):
-            confirm_o = str(r_owner_pin or "").strip()
-            new_p = str(r_new_pin or "").strip()
-            if not confirm_o or confirm_o != _get_effective_owner_pin():
-                st.error("Please enter a valid Owner PIN.")
-            elif not new_p or len(new_p) < 4:
-                st.warning("Enter at least 4 digits for the new PIN.")
-            else:
-                if r_target.startswith("Owner"):
-                    st.session_state["runtime_owner_pin"] = new_p
-                    st.success(f'Owner PIN updated for this session. Save OWNER_PIN = "{new_p}" in Secrets.')
+            if submitted:
+                if not is_owner_role and selected_person == placeholder_name:
+                    st.warning("Please select your name first.")
+                    st.stop()
+                pin_clean = str(entered_pin or "").strip()
+                active_owner_pin = _get_effective_owner_pin()
+                if is_owner_role:
+                    if pin_clean == active_owner_pin and active_owner_pin:
+                        st.session_state["auth_role"] = "owner"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = None
+                        st.session_state["staff_session_locked"] = False
+                        st.session_state["owner_unlocked"] = True
+                        st.rerun()
+                    else:
+                        st.error("Invalid Owner PIN.")
                 else:
-                    s_key = r_target.strip().lower()
-                    rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
-                    rmap[s_key] = new_p
-                    st.session_state["runtime_staff_pin_map"] = rmap
-                    st.success(f'PIN updated for {r_target}. Add "{r_target}" = "{new_p}" under [STAFF_PINS] in Secrets.')
+                    if _is_valid_staff_pin(selected_person, pin_clean):
+                        st.session_state["auth_role"] = "staff"
+                        st.session_state["auth_user"] = selected_person
+                        st.session_state["staff_locked_user"] = selected_person
+                        st.session_state["staff_session_locked"] = True
+                        st.session_state["owner_unlocked"] = False
+                        st.rerun()
+                    else:
+                        st.error("Invalid Staff PIN.")
+
+            with st.expander("Forgot or Reset PIN", expanded=False):
+                st.caption("Reset using Owner PIN. Update Secrets for permanent save.")
+                reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
+                r_target = st.selectbox("Select Account", reset_target_options, key="reset_pin_target")
+                r_col1, r_col2 = st.columns(2)
+                with r_col1:
+                    r_owner_pin = st.text_input("Owner PIN", type="password", placeholder="••••", key="reset_confirm_owner_pin")
+                with r_col2:
+                    r_new_pin = st.text_input("New PIN (4+ digits)", type="password", placeholder="••••", key="reset_new_pin_val")
+
+                if st.button("Reset PIN", key="btn_do_reset_pin", use_container_width=True):
+                    confirm_o = str(r_owner_pin or "").strip()
+                    new_p = str(r_new_pin or "").strip()
+                    if not confirm_o or confirm_o != _get_effective_owner_pin():
+                        st.error("Please enter a valid Owner PIN.")
+                    elif not new_p or len(new_p) < 4:
+                        st.warning("Enter at least 4 digits for the new PIN.")
+                    else:
+                        if r_target.startswith("Owner"):
+                            st.session_state["runtime_owner_pin"] = new_p
+                            st.success(f'Owner PIN updated for session. Save OWNER_PIN = "{new_p}" in Secrets.')
+                        else:
+                            s_key = r_target.strip().lower()
+                            rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
+                            rmap[s_key] = new_p
+                            st.session_state["runtime_staff_pin_map"] = rmap
+                            st.success(f'PIN updated for {r_target}. Add "{r_target}" = "{new_p}" under [STAFF_PINS] in Secrets.')
 
     st.stop()
 
@@ -476,32 +442,6 @@ def call_backend(payload: dict):
         return res_json
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
-
-def ask_gemini_ai(prompt_text: str):
-    valid_keys = [str(k).strip() for k in GEMINI_KEYS if str(k).strip() and "YOUR_" not in str(k)]
-    if not valid_keys:
-        return "Add valid GEMINI_KEYS in Streamlit Secrets to generate AI audit reports."
-    last_err = ""
-    for key in valid_keys:
-        try:
-            client = genai.Client(api_key=key)
-            res = None
-            model_err = ""
-            for m_name in ["gemini-2.5-flash-lite", "gemini-2.5-flash"]:
-                try:
-                    res = client.models.generate_content(model=m_name, contents=prompt_text)
-                    if res and getattr(res, "text", None):
-                        break
-                except Exception as me:
-                    model_err = str(me)
-                    res = None
-            if not res or not getattr(res, "text", None):
-                raise RuntimeError(model_err or "Empty AI response")
-            return res.text
-        except Exception as e:
-            last_err = str(e)
-            continue
-    return f"AI report failed: {last_err}"
 
 def _widget_key(base_key: str) -> str:
     ver = int(st.session_state.get(f"_ver_{base_key}", 0))
@@ -655,7 +595,6 @@ def render_editable_entries_table(
     recalc_fn=None,
     display_cols_override=None,
 ):
-    """Single-line table with clean column sizing, compact Edit/Delete icons, and zero extra rows."""
     if raw_df is None or raw_df.empty:
         return
 
@@ -684,7 +623,7 @@ def render_editable_entries_table(
         if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
             col_weights.append(1.15)
         elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category", "actor_name"):
-            col_weights.append(1.4)
+            col_weights.append(1.35)
         else:
             col_weights.append(1.0)
     col_weights.append(0.8)
@@ -1073,7 +1012,7 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. HORIZONTAL NAVIGATION DIRECTLY BELOW BANNER
+# 6. CENTERED HORIZONTAL NAVIGATION DIRECTLY BELOW BANNER
 # -----------------------------------------------------------------------------
 TABS = [
     "1. Dr Fees",
@@ -1096,7 +1035,7 @@ if prev_selected_tab == "6. Monthly Report" and selected_tab != "6. Monthly Repo
     st.session_state["owner_unlocked"] = False
 st.session_state["_prev_selected_tab"] = selected_tab
 
-_u_col, _l_col = st.columns([6, 1])
+_u_col, _l_col = st.columns([7, 1])
 with _u_col:
     _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
     _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
@@ -1110,7 +1049,7 @@ with _l_col:
         st.session_state["owner_unlocked"] = False
         st.rerun()
 
-st.divider()
+st.markdown("<hr style='margin:4px 0 10px 0;opacity:0.2;'>", unsafe_allow_html=True)
 
 EXPENSE_CATEGORY_OPTIONS = [
     "Select",
@@ -1611,8 +1550,8 @@ OUTFLOWS:
 Expected Cash: ₹{expected_cash:,.0f}
 Actual Cash: ₹{actual_cash:,.0f}
 Handover to Owner: ₹{handover_amt:,.0f}
-Next Day Counter Cash: ₹{retained_cash:,.0f}
-"""
+Next Day Counter Cash: ₹{retained_cash:,.0f}"""
+
     _copy_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
     _dl_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
     _dl_fname = f"WhatsApp_Report_{sel_ddmmyyyy.replace('/', '-')}.txt"
@@ -1624,13 +1563,13 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}
 
     st.components.v1.html(
         f"""
-        <div style="
+        <div id="waCardWrap" style="
             background:#18181b; border:1px solid rgba(255,255,255,0.14); border-radius:10px;
-            padding:12px 14px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; color:#f4f4f5;">
+            padding:12px 14px 16px 14px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; color:#f4f4f5;">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1);">
                 <span style="font-size:12px; font-weight:700; color:#99f6e4;">WhatsApp Report Card</span>
                 <div style="display:flex; align-items:center; gap:6px;">
-                    <button onclick="copyWaCard()" title="Copy" style="
+                    <button id="waCopyBtn" onclick="copyWaCard()" title="Copy" style="
                         width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
                         background:#27272a; color:#ffffff; font-size:14px; cursor:pointer;">📋</button>
                     <a href="data:text/plain;base64,{_dl_b64}" download="{_dl_fname}" title="Download" style="
@@ -1639,18 +1578,35 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}
                         background:#27272a; color:#ffffff; font-size:14px; text-decoration:none;">⬇</a>
                 </div>
             </div>
-            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.42; color:#f4f4f5;">{_escaped_pre}</pre>
+            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
         </div>
         <script>
-        function copyWaCard() {{
+        function getWaText() {{
             const raw = atob("{_copy_b64}");
             const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
-            const text = new TextDecoder().decode(bytes);
-            navigator.clipboard.writeText(text).catch(() => {{}});
+            return new TextDecoder().decode(bytes);
         }}
+        function copyWaCard() {{
+            const text = getWaText();
+            const btn = document.getElementById("waCopyBtn");
+            if (navigator.clipboard && navigator.clipboard.writeText) {{
+                navigator.clipboard.writeText(text).then(() => {{
+                    btn.textContent = "✓";
+                    setTimeout(() => {{ btn.textContent = "📋"; }}, 1200);
+                }}).catch(() => {{}});
+            }}
+        }}
+        function resizeWaFrame() {{
+            const wrap = document.getElementById("waCardWrap");
+            if (wrap && window.frameElement) {{
+                window.frameElement.style.height = (wrap.scrollHeight + 16) + "px";
+            }}
+        }}
+        window.addEventListener("load", resizeWaFrame);
+        setTimeout(resizeWaFrame, 80);
         </script>
         """,
-        height=390,
+        height=440,
     )
 
     if not df_handover.empty:
@@ -1698,7 +1654,7 @@ elif selected_tab == "6. Monthly Report":
                 st.error("Invalid Owner PIN.")
         st.stop()
 
-    rc1, rc2 = st.columns([4, 1])
+    rc1, rc2 = st.columns([5, 1])
     with rc1:
         st.subheader("6. Monthly Report")
     with rc2:
@@ -1842,22 +1798,6 @@ elif selected_tab == "6. Monthly Report":
         st.dataframe(aud_disp, use_container_width=True, hide_index=True)
     else:
         st.info("No audit logs recorded yet.")
-
-    st.divider()
-    st.subheader("Gemini AI Audit")
-    if st.button("Generate AI Audit Report", type="primary"):
-        with st.spinner("Generating audit..."):
-            prompt = f"""
-            You are an auditor for Sri Lakshmi Gayatri Medicals pharmacy. Provide a clear audit report for {sel_month}:
-            - Dr Fees: Cash ₹{tot_dr_c:,.0f}, PhonePe ₹{tot_dr_p:,.0f}
-            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
-            - IP Sale: Cash ₹{tot_ip_c:,.0f}, PhonePe ₹{tot_ip_p:,.0f}, Pending Balance ₹{tot_ip_bal:,.0f}
-            - Distributor Stock: ₹{tot_dist_stock:,.0f}, Paid Cash: ₹{tot_dist_c:,.0f}, Paid PhonePe: ₹{tot_dist_p:,.0f}, Pending Balance: ₹{tot_dist_bal:,.0f}
-            - Cash Expenditure: ₹{tot_exp_c:,.0f}
-            - Owner Handover: ₹{tot_ho_owner:,.0f}
-            Highlight key metrics, pending balances, and 3 actionable recommendations.
-            """
-            st.markdown(ask_gemini_ai(prompt))
 
 # =============================================================================
 # TAB 7: 7. Distributor Payments
