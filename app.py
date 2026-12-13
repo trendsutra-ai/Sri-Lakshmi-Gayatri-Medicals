@@ -882,6 +882,7 @@ def sort_sequential_df(df: pd.DataFrame, id_col: str = "entry_id", ascending: bo
 # -----------------------------------------------------------------------------
 # 5. FETCH LIVE DATA FROM GOOGLE SHEETS
 # -----------------------------------------------------------------------------
+render_login_gate()
 all_res = call_backend({"action": "get_all_data"})
 
 if all_res.get("status") == "success":
