@@ -9,7 +9,7 @@ from datetime import date, datetime
 from PIL import Image
 
 # -----------------------------------------------------------------------------
-# 1. PAGE CONFIG (Compact, Full-Width, No Sidebar)
+# 1. PAGE CONFIG (Full-Width Workspace, No Sidebar)
 # -----------------------------------------------------------------------------
 _favicon = "🏥"
 for _logo_file in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. COMPACT CSS (Small Inputs/Boxes, Centered Nav, Clean Banner, Full Card)
+# 2. CSS (Original Text Size & Box Height, Narrower Width, Centered Nav)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -49,26 +49,29 @@ st.markdown("""
         height: 1.6rem !important;
         min-height: 1.6rem !important;
     }
+    /* Slightly narrower container width while keeping original height & font */
     .block-container {
-        padding-top: 1.2rem !important;
-        padding-bottom: 1.5rem !important;
-        max-width: 1260px !important;
+        padding-top: 1.35rem !important;
+        padding-bottom: 1.8rem !important;
+        max-width: 1120px !important;
+        margin-left: auto !important;
+        margin-right: auto !important;
     }
 
-    /* Banner Styling — Full visibility without clipping */
+    /* Banner Styling */
     .top-banner {
         background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
-        padding: 0.75rem 1.2rem;
-        border-radius: 10px;
+        padding: 0.9rem 1.3rem;
+        border-radius: 12px;
         color: #ffffff;
-        margin-bottom: 0.65rem;
+        margin-bottom: 0.7rem;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 12px;
-        box-shadow: 0 3px 10px rgba(15, 118, 110, 0.22);
+        gap: 14px;
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
         text-align: center;
-        overflow: visible;
     }
     .banner-text-box {
         display: flex;
@@ -79,60 +82,46 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.35rem, 2.3vw, 1.95rem);
+        font-size: clamp(1.55rem, 2.8vw, 2.35rem);
         font-weight: 800;
-        line-height: 1.25;
+        line-height: 1.2;
     }
     .banner-subtitle {
-        margin: 2px 0 0 0;
+        margin: 3px 0 0 0;
         color: #ccfbf1;
-        font-size: clamp(0.85rem, 1.15vw, 1.0rem);
+        font-size: clamp(0.95rem, 1.3vw, 1.12rem);
         font-weight: 600;
         line-height: 1.25;
     }
 
-    /* Compact Typography & Single-Line Labels */
+    /* Original readable font size & single-line labels */
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
-        font-size: 0.86rem !important;
-        line-height: 1.25 !important;
+        font-size: 0.95rem !important;
+        line-height: 1.32 !important;
     }
     label, .stTextInput label, .stSelectbox label, .stDateInput label,
     [data-testid="stMetricLabel"], .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
         white-space: nowrap !important;
-        margin-bottom: 0.15rem !important;
     }
-    .stTextInput, .stSelectbox, .stDateInput {
-        margin-bottom: 0.35rem !important;
-    }
-    .stTextInput input, .stDateInput input {
-        min-height: 2.05rem !important;
-        height: 2.05rem !important;
-        padding: 0.25rem 0.55rem !important;
-        font-size: 0.86rem !important;
-    }
-    .stSelectbox [data-baseweb="select"] > div {
-        min-height: 2.05rem !important;
-        height: 2.05rem !important;
-        padding-top: 0 !important;
-        padding-bottom: 0 !important;
-        font-size: 0.86rem !important;
+    input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
+        font-size: 0.95rem !important;
     }
     [data-testid="stMetricValue"] {
-        font-size: 1.08rem !important;
+        font-size: 1.25rem !important;
         font-weight: 800 !important;
         white-space: nowrap !important;
     }
 
-    /* Centered Horizontal Navigation Directly Below Banner */
+    /* Centered Horizontal Navigation Bar Directly Below Banner */
     [data-testid="stRadio"] {
         display: flex !important;
         flex-direction: column !important;
         align-items: center !important;
         justify-content: center !important;
         width: 100% !important;
-        margin-bottom: 0.25rem !important;
+        margin-left: 12px !important;
     }
     [data-testid="stRadio"] > label {
         display: none !important;
@@ -146,17 +135,17 @@ st.markdown("""
         margin: 0 auto !important;
         width: fit-content !important;
         max-width: 100% !important;
-        gap: 6px !important;
+        gap: 8px !important;
         background-color: rgba(15, 118, 110, 0.08) !important;
-        padding: 5px 10px !important;
-        border-radius: 10px !important;
+        padding: 7px 12px !important;
+        border-radius: 12px !important;
         border: 1px solid rgba(15, 118, 110, 0.25) !important;
     }
     div[role="radiogroup"] label {
-        padding: 3px 8px !important;
-        border-radius: 7px !important;
+        padding: 4px 10px !important;
+        border-radius: 8px !important;
         font-weight: 700 !important;
-        font-size: 0.84rem !important;
+        font-size: 0.92rem !important;
         white-space: nowrap !important;
     }
 
@@ -166,23 +155,21 @@ st.markdown("""
     }
 
     .stButton>button, .stDownloadButton>button {
-        border-radius: 6px;
+        border-radius: 7px;
         font-weight: 700;
-        padding: 0.32rem 0.65rem !important;
-        min-height: 2.15rem !important;
-        height: 2.15rem !important;
-        font-size: 0.85rem !important;
+        padding: 0.45rem 0.8rem;
+        font-size: 0.92rem !important;
         white-space: nowrap !important;
     }
 
     /* Compact Edit & Delete icon buttons */
     button[kind="secondary"] {
-        padding: 0.04rem 0.26rem !important;
-        font-size: 0.75rem !important;
-        min-height: 1.4rem !important;
-        height: 1.4rem !important;
+        padding: 0.06rem 0.3rem !important;
+        font-size: 0.78rem !important;
+        min-height: 1.5rem !important;
+        height: 1.5rem !important;
         line-height: 1.0 !important;
-        border-radius: 4px !important;
+        border-radius: 5px !important;
     }
 
     [data-testid="stHorizontalBlock"] {
@@ -195,14 +182,14 @@ st.markdown("""
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.82rem !important;
+        font-size: 0.88rem !important;
         padding: 2px 0;
     }
     .tbl-hdr {
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.80rem !important;
+        font-size: 0.85rem !important;
         font-weight: 700 !important;
         color: #5eead4;
     }
@@ -226,9 +213,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:54px;height:54px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
+    f'style="width:72px;height:72px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -309,10 +296,10 @@ def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
         return True
 
-    _, mid_col, _ = st.columns([1.3, 1.4, 1.3])
+    _, mid_col, _ = st.columns([1.4, 1.2, 1.4])
     with mid_col:
         with st.container(border=True):
-            st.markdown("#### Staff & Owner Login")
+            st.markdown("### Staff & Owner Login")
             st.caption("Authorized Staff and Owner access only.")
 
             role_choice = st.selectbox("Login As", ["Staff", "Owner"], key="login_role_select")
@@ -1578,7 +1565,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}"""
                         background:#27272a; color:#ffffff; font-size:14px; text-decoration:none;">⬇</a>
                 </div>
             </div>
-            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
+            <pre style="margin:0; white-space:pre-wrap; font-size:13.5px; line-height:1.45; color:#f4f4f5;">{_escaped_pre}</pre>
         </div>
         <script>
         function getWaText() {{
