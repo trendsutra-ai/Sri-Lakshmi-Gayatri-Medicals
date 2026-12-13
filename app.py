@@ -1166,7 +1166,8 @@ elif selected_tab == "3. IP Sale":
             ip_num = st.text_input("IP నంబర్ / IP Number*", placeholder="ఉదా: IP-2026-104", key=_widget_key("ip_num_new"))
 
     with c2:
-        ip_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="ip_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        ip_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="ip_staff")
         if is_existing_pat:
             room_num = st.text_input("రూమ్ నంబర్ / Room Number", value=patient_records[selected_patient_opt]["room_num"], key=_widget_key("ip_room_ex"))
             try:
