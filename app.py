@@ -1077,11 +1077,16 @@ TABS = [
     "7. Monthly Report"
 ]
 
+prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
 selected_tab = st.radio(
     "విభాగాన్ని ఎంచుకోండి :",
     TABS,
-    horizontal=True
+    horizontal=True,
+    key="main_nav_tab_radio"
 )
+if prev_selected_tab == "7. Monthly Report" and selected_tab != "7. Monthly Report":
+    st.session_state["owner_unlocked"] = False
+st.session_state["_prev_selected_tab"] = selected_tab
 
 st.divider()
 
@@ -1850,14 +1855,10 @@ elif selected_tab == "7. Monthly Report":
             else:
                 st.error("❌ తప్పు Owner PIN!")
         st.stop()
-    rc1, rc2, rc3 = st.columns([3.2, 1, 1])
+    rc1, rc2 = st.columns([4, 1])
     with rc1:
         st.subheader("📊 7. Monthly Report (నెలవారీ పూర్తి నివేదిక & అన్ని లావాదేవీలు)")
     with rc2:
-        if st.button("🔒 Lock Report", use_container_width=True, key="btn_lock_tab7_report"):
-            st.session_state["owner_unlocked"] = False
-            st.rerun()
-    with rc3:
         if st.button("🔄 Refresh Data", use_container_width=True):
             st.rerun()
 
