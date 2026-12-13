@@ -279,6 +279,14 @@ def render_login_gate():
                 st.error("❌ తప్పు Staff PIN! దయచేసి సరైన Staff PIN ఎంటర్ చేయండి.")
 
     st.stop()
+def get_staff_dropdown_config():
+    logged_user = str(st.session_state.get("auth_user", "") or "").strip()
+    is_owner = (st.session_state.get("auth_role") == "owner")
+    opts = list(STAFF_NAMES)
+    if is_owner and OWNER_NAME and OWNER_NAME not in opts:
+        opts = [OWNER_NAME] + opts
+    default_idx = opts.index(logged_user) if logged_user in opts else 0
+    return opts, default_idx
 
 def call_backend(payload: dict):
     if not APPS_SCRIPT_URL:
