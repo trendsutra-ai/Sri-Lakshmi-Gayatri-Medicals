@@ -270,14 +270,16 @@ def render_login_gate():
             else:
                 st.error("❌ తప్పు Owner PIN! దయచేసి సరైన Owner PIN ఎంటర్ చేయండి.")
         else:
-            if (pin_clean == STAFF_PIN and STAFF_PIN) or (pin_clean == OWNER_PIN and OWNER_PIN):
+            owner_pin_clean = str(OWNER_PIN or "").strip()
+            staff_ok = bool(pin_clean and pin_clean in STAFF_PINS)
+            owner_ok = bool(owner_pin_clean and pin_clean == owner_pin_clean)
+            if staff_ok or owner_ok:
                 st.session_state["auth_role"] = "staff"
                 st.session_state["auth_user"] = selected_person
-                st.session_state["owner_unlocked"] = (pin_clean == OWNER_PIN)
+                st.session_state["owner_unlocked"] = owner_ok
                 st.rerun()
             else:
                 st.error("❌ తప్పు Staff PIN! దయచేసి సరైన Staff PIN ఎంటర్ చేయండి.")
-
     st.stop()
 def get_staff_dropdown_config():
     logged_user = str(st.session_state.get("auth_user", "") or "").strip()
