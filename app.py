@@ -244,30 +244,39 @@ def render_login_gate():
     st.markdown("### 🔐 లాగిన్ / Staff & Owner Login Gate")
     st.info("ఈ యాప్ మా స్టాఫ్ మరియు ఓనర్ కోసం మాత్రమే. దయచేసి మీ రోల్ మరియు PIN ఎంటర్ చేయండి.")
 
+    role_choice = st.selectbox(
+        "లాగిన్ రకం / Login As",
+        ["Staff (సిబ్బంది)", "Owner (ఓనర్)"],
+        key="login_role_select",
+    )
+
+    is_owner_role = role_choice.startswith("Owner")
+    name_label = "ఓనర్ పేరు / Owner Name" if is_owner_role else "సిబ్బంది పేరు / Staff Name"
+    name_options = [OWNER_NAME] if is_owner_role else STAFF_NAMES
+
     with st.form("login_gate_form", clear_on_submit=False):
-        role_choice = st.selectbox("లాగిన్ రకం / Login As", ["Staff (సిబ్బంది)", "Owner (ఓనర్)"])
-        staff_user = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES)
-        entered_pin = st.text_input("PIN ఎంటర్ చేయండి / Enter PIN", type="password", placeholder="••••")
+        selected_person = st.selectbox(name_label, name_options, key="login_person_select")
+        entered_pin = st.text_input("PIN ఎంటర్ చేయండి / Enter PIN", type="password", placeholder="••••", key="login_pin_input")
         submitted = st.form_submit_button("🔓 లాగిన్ అవ్వండి / Login", type="primary", use_container_width=True)
 
     if submitted:
         pin_clean = str(entered_pin or "").strip()
-        if role_choice.startswith("Owner"):
+        if is_owner_role:
             if pin_clean == OWNER_PIN and OWNER_PIN:
                 st.session_state["auth_role"] = "owner"
-                st.session_state["auth_user"] = "Owner"
+                st.session_state["auth_user"] = selected_person
                 st.session_state["owner_unlocked"] = True
                 st.rerun()
             else:
-                st.error("❌ తప్పు Owner PIN!")
+                st.error("❌ తప్పు Owner PIN! దయచేసి సరైన Owner PIN ఎంటర్ చేయండి.")
         else:
             if (pin_clean == STAFF_PIN and STAFF_PIN) or (pin_clean == OWNER_PIN and OWNER_PIN):
                 st.session_state["auth_role"] = "staff"
-                st.session_state["auth_user"] = staff_user
+                st.session_state["auth_user"] = selected_person
                 st.session_state["owner_unlocked"] = (pin_clean == OWNER_PIN)
                 st.rerun()
             else:
-                st.error("❌ తప్పు Staff PIN!")
+                st.error("❌ తప్పు Staff PIN! దయచేసి సరైన Staff PIN ఎంటర్ చేయండి.")
 
     st.stop()
 
