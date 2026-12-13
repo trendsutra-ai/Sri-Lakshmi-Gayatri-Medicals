@@ -5,7 +5,7 @@ import plotly.express as px
 import base64
 import io
 import os
-from datetime import date, datetime
+from datetime import date, daatetime
 from google import genai
 
 # -----------------------------------------------------------------------------
@@ -234,7 +234,6 @@ APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Eswara Rao", "Hemachandra", "Dinesh"])
 
-# Per-staff PINs (can also be overridden/extended via st.secrets["STAFF_PINS"] dict, e.g. {"Eswara Rao": "2222", ...})
 _DEFAULT_STAFF_PIN_MAP = {
     "eswara rao": "2222",
     "hemachandra": "3333",
@@ -256,11 +255,18 @@ else:
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
+def _get_effective_owner_pin() -> str:
+    override_pin = str(st.session_state.get("runtime_owner_pin", "") or "").strip()
+    return override_pin if override_pin else OWNER_PIN
+
 def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
     pin_clean = str(entered_pin or "").strip()
     if not pin_clean:
         return False
     name_key = str(staff_name or "").strip().lower()
+    runtime_map = st.session_state.get("runtime_staff_pin_map", {})
+    if isinstance(runtime_map, dict) and name_key in runtime_map:
+        return pin_clean == str(runtime_map[name_key]).strip()
     if name_key in STAFF_PIN_MAP:
         return pin_clean == STAFF_PIN_MAP[name_key]
     return pin_clean in STAFF_PINS
@@ -295,8 +301,9 @@ def render_login_gate():
             st.warning("⚠️ దయచేసి ముందుగా మీ పేరు ఎంచుకోండి / Please select your name first.")
             st.stop()
         pin_clean = str(entered_pin or "").strip()
+        active_owner_pin = _get_effective_owner_pin()
         if is_owner_role:
-            if pin_clean == OWNER_PIN and OWNER_PIN:
+            if pin_clean == active_owner_pin and active_owner_pin:
                 st.session_state["auth_role"] = "owner"
                 st.session_state["auth_user"] = selected_person
                 st.session_state["owner_unlocked"] = True
@@ -311,6 +318,43 @@ def render_login_gate():
                 st.rerun()
             else:
                 st.error("❌ తప్పు Staff PIN! ఈ సిబ్బందికి కేటాయించిన సరైన PIN ఎంటర్ చేయండి.")
+
+    st.write("")
+    with st.expander("🔑 PIN మర్చిపోయారా? / Forgot or Reset PIN", expanded=False):
+        st.caption(
+            "స్టాఫ్ PIN మర్చిపోతే, Owner PIN ద్వారా ఇక్కడే కొత్త PIN సెట్ చేయవచ్చు. "
+            "శాశ్వతంగా సేవ్ అవ్వడానికి Streamlit **Settings > Secrets** లో కూడా అప్‌డేట్ చేయండి."
+        )
+        reset_target_options = [f"Owner ({OWNER_NAME})"] + [n for n in STAFF_NAMES if n != placeholder_name]
+        r_col1, r_col2, r_col3 = st.columns(3)
+        with r_col1:
+            r_target = st.selectbox("ఎవరి PIN రీసెట్ చేయాలి?", reset_target_options, key="reset_pin_target")
+        with r_col2:
+            r_owner_pin = st.text_input("Owner PIN (నిర్ధారణ కోసం)", type="password", placeholder="••••", key="reset_confirm_owner_pin")
+        with r_col3:
+            r_new_pin = st.text_input("కొత్త 4-అంకెల PIN", type="password", placeholder="••••", key="reset_new_pin_val")
+
+        if st.button("🔄 PIN రీసెట్ చేయండి / Reset PIN", key="btn_do_reset_pin", use_container_width=True):
+            confirm_o = str(r_owner_pin or "").strip()
+            new_p = str(r_new_pin or "").strip()
+            if not confirm_o or confirm_o != _get_effective_owner_pin():
+                st.error("❌ సరైన Owner PIN ఎంటర్ చేయండి.")
+            elif not new_p or len(new_p) < 4:
+                st.warning("⚠️ కనీసం 4 అంకెల కొత్త PIN ఎంటర్ చేయండి.")
+            else:
+                if r_target.startswith("Owner"):
+                    st.session_state["runtime_owner_pin"] = new_p
+                    st.success(f"✅ Owner PIN రీసెట్ అయింది! Secrets లో `OWNER_PIN = \"{new_p}\"` గా కూడా సేవ్ చేయండి.")
+                else:
+                    s_key = r_target.strip().lower()
+                    rmap = dict(st.session_state.get("runtime_staff_pin_map", {}))
+                    rmap[s_key] = new_p
+                    st.session_state["runtime_staff_pin_map"] = rmap
+                    st.success(
+                        f"✅ **{r_target}** కొత్త PIN సెట్ అయింది! "
+                        f"Secrets లో `[STAFF_PINS]` కింద `\"{r_target}\" = \"{new_p}\"` అని కూడా చేర్చండి."
+                    )
+
     st.stop()
 def get_staff_dropdown_config():
     logged_user = str(st.session_state.get("auth_user", "") or "").strip()
@@ -324,8 +368,17 @@ def get_staff_dropdown_config():
 def call_backend(payload: dict):
     if not APPS_SCRIPT_URL:
         return {"status": "error", "message": "APPS_SCRIPT_URL సెట్ చేయబడలేదు (Streamlit Secrets చెక్ చేయండి)."}
+    enriched = dict(payload or {})
+    auth_user = str(st.session_state.get("auth_user", "") or "").strip()
+    auth_role = str(st.session_state.get("auth_role", "") or "").strip()
+    if auth_user and not enriched.get("actor_name"):
+        enriched["actor_name"] = auth_user
+    if auth_role and not enriched.get("actor_role"):
+        enriched["actor_role"] = auth_role
+    if enriched.get("action") == "delete_entry" and auth_user and not enriched.get("deleted_by"):
+        enriched["deleted_by"] = auth_user
     try:
-        resp = requests.post(APPS_SCRIPT_URL, json=payload, timeout=25)
+        resp = requests.post(APPS_SCRIPT_URL, json=enriched, timeout=25)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"కనెక్షన్ ఎర్రర్: {str(e)}"}
@@ -1756,7 +1809,7 @@ elif selected_tab == "7. Monthly Report":
             o_pin = st.text_input("Owner PIN", type="password", placeholder="••••")
             o_sub = st.form_submit_button("🔓 Unlock Monthly Report", type="primary")
         if o_sub:
-            if str(o_pin or "").strip() == OWNER_PIN and OWNER_PIN:
+            if str(o_pin or "").strip() == _get_effective_owner_pin() and _get_effective_owner_pin():
                 st.session_state["owner_unlocked"] = True
                 st.session_state["auth_role"] = "owner"
                 st.rerun()
