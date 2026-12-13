@@ -517,6 +517,9 @@ def _update_row_in_sheet(sheet_name: str, raw_row: dict, updates: dict, id_col: 
         "entry_id": old_real_id,
         "new_entry_id": new_sheet_id,
         "id_col": id_col,
+        "change_details": merged.get("change_details", ""),
+        "actor_name": merged.get("actor_name", ""),
+        "actor_role": merged.get("actor_role", ""),
         "data": merged,
         **merged,
     })
@@ -580,7 +583,7 @@ def render_editable_entries_table(
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"**{c}**")
-    hdr_cols[-1].markdown("** Edit / Delete**")
+    hdr_cols[-1].markdown("**Edit / Delete**")
     st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.28;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
@@ -723,10 +726,28 @@ def render_editable_entries_table(
                     if recalc_fn is not None:
                         final_updates = recalc_fn(row_raw, final_updates)
                     with st.spinner("అప్‌డేట్ అవుతోంది / Updating..."):
+                        _diff_parts = []
+                        for _k_d, _new_v_d in final_updates.items():
+                            _old_v_d = row_raw.get(_k_d, "")
+                            _os = str(_old_v_d).strip()
+                            _ns = str(_new_v_d).strip()
+                            try:
+                                _of = float(str(_old_v_d).replace(",", "").strip())
+                                _nf = float(str(_new_v_d).replace(",", "").strip())
+                                if abs(_of - _nf) > 1e-6:
+                                    _diff_parts.append(f"{_k_d}: {_of:g} -> {_nf:g}")
+                                continue
+                            except Exception:
+                                pass
+                            if _os != _ns:
+                                _diff_parts.append(f"{_k_d}: '{_os}' -> '{_ns}'")
+                        _change_summary = " | ".join(_diff_parts) if _diff_parts else "No field value changed"
+                        _actor_u = str(st.session_state.get("staff_locked_user") or st.session_state.get("auth_user") or "").strip()
+                        _role_u = "staff" if _is_strict_staff_session() else str(st.session_state.get("auth_role") or "").strip()
                         res_u = _update_row_in_sheet(
                             sheet_name,
                             row_raw,
-                            final_updates,
+                            {**final_updates, "change_details": _change_summary, "actor_name": _actor_u, "actor_role": _role_u},
                             id_col,
                             add_action,
                             target_id_for_sheet=str(row_disp[id_col]),
@@ -1049,6 +1070,7 @@ if all_res.get("status") == "success":
     df_dist = safe_df(all_res.get("dist_txns", []), ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
     df_exp = safe_df(all_res.get("expenditures", []), ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
     df_handover = safe_df(all_res.get("handovers", []), ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
+    df_audit = safe_df(all_res.get("audit_logs", []), ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
 else:
     df_op = safe_df([], ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
     df_dr = safe_df([], ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
@@ -1056,6 +1078,7 @@ else:
     df_dist = safe_df([], ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
     df_exp = safe_df([], ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
     df_handover = safe_df([], ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
+    df_audit = safe_df([], ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
 
 df_op = to_num(df_op, ["cash", "phonepe", "total"])
 df_dr = to_num(df_dr, ["cash", "phonepe", "total"])
@@ -1995,6 +2018,19 @@ elif selected_tab == "7. Monthly Report":
             )
     else:
         st.info("ఎంచుకున్న కాలపరిమితిలో ఇంకా లావాదేవీలు నమోదు కాలేదు.")
+
+    st.divider()
+    st.subheader("🕵️ ఎంట్రీ మార్పుల హిస్టరీ / Edit & Delete Audit Log")
+    if df_audit is not None and not df_audit.empty:
+        aud_disp = df_audit.copy()
+        if sel_month != "All Time (అన్ని నెలలు)" and "timestamp" in aud_disp.columns:
+            aud_m = aud_disp[aud_disp["timestamp"].astype(str).str.startswith(sel_month)]
+            if not aud_m.empty:
+                aud_disp = aud_m
+        aud_disp = aud_disp.iloc[::-1].reset_index(drop=True)
+        st.dataframe(aud_disp, use_container_width=True)
+    else:
+        st.info("ఇంకా ఎడిట్ / డిలీట్ మార్పుల లాగ్‌లు నమోదు కాలేదు.")
 
     st.divider()
     st.subheader("🤖 Gemini AI అకౌంటెంట్ ఆడిట్")
