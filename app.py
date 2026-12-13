@@ -28,7 +28,7 @@ st.set_page_config(
 )
 
 # -----------------------------------------------------------------------------
-# 2. CSS (Original Text Size & Box Height, Narrower Width, Centered Nav)
+# 2. CSS (Single-Line Nav Centered, Clean Table Styling, Compact Width)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -49,11 +49,10 @@ st.markdown("""
         height: 1.6rem !important;
         min-height: 1.6rem !important;
     }
-    /* Slightly narrower container width while keeping original height & font */
     .block-container {
         padding-top: 1.35rem !important;
         padding-bottom: 1.8rem !important;
-        max-width: 1120px !important;
+        max-width: 1140px !important;
         margin-left: auto !important;
         margin-right: auto !important;
     }
@@ -114,14 +113,19 @@ st.markdown("""
         white-space: nowrap !important;
     }
 
-    /* Centered Horizontal Navigation Bar Directly Below Banner */
+    /* Single-Line Centered Horizontal Navigation Bar Directly Below Banner */
     [data-testid="stRadio"] {
         display: flex !important;
-        flex-direction: column !important;
+        flex-direction: row !important;
         align-items: center !important;
         justify-content: center !important;
         width: 100% !important;
-        margin-left: 12px !important;
+        margin: 0 auto 0.35rem auto !important;
+    }
+    [data-testid="stRadio"] > div {
+        display: flex !important;
+        justify-content: center !important;
+        width: 100% !important;
     }
     [data-testid="stRadio"] > label {
         display: none !important;
@@ -129,24 +133,26 @@ st.markdown("""
     div[role="radiogroup"] {
         display: flex !important;
         flex-direction: row !important;
-        flex-wrap: wrap !important;
+        flex-wrap: nowrap !important;
         justify-content: center !important;
         align-items: center !important;
         margin: 0 auto !important;
         width: fit-content !important;
         max-width: 100% !important;
-        gap: 8px !important;
+        overflow-x: auto !important;
+        gap: 4px !important;
         background-color: rgba(15, 118, 110, 0.08) !important;
-        padding: 7px 12px !important;
+        padding: 6px 10px !important;
         border-radius: 12px !important;
         border: 1px solid rgba(15, 118, 110, 0.25) !important;
     }
     div[role="radiogroup"] label {
-        padding: 4px 10px !important;
+        padding: 4px 7px !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
-        font-size: 0.92rem !important;
+        font-size: 0.84rem !important;
         white-space: nowrap !important;
+        flex-shrink: 0 !important;
     }
 
     input::placeholder {
@@ -177,21 +183,29 @@ st.markdown("""
         align-items: center;
     }
 
-    /* Single-line table cells */
+    /* Clean Single-Line Table Styling */
+    .tbl-card {
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 8px;
+        padding: 6px 10px;
+        background: rgba(255, 255, 255, 0.02);
+        margin-bottom: 8px;
+    }
     .tbl-cell {
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.88rem !important;
-        padding: 2px 0;
+        font-size: 0.86rem !important;
+        padding: 3px 0;
     }
     .tbl-hdr {
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.85rem !important;
+        font-size: 0.84rem !important;
         font-weight: 700 !important;
         color: #5eead4;
+        padding-bottom: 2px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -608,18 +622,19 @@ def render_editable_entries_table(
     col_weights = []
     for c in base_cols:
         if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
-            col_weights.append(1.15)
+            col_weights.append(1.2)
         elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category", "actor_name"):
-            col_weights.append(1.35)
+            col_weights.append(1.3)
         else:
             col_weights.append(1.0)
-    col_weights.append(0.8)
+    col_weights.append(0.85)
 
+    st.markdown("<div class='tbl-card'>", unsafe_allow_html=True)
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
     hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
-    st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.22;'>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin:2px 0 5px 0;opacity:0.25;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
         row_disp = disp_df.iloc[r_idx]
@@ -754,6 +769,8 @@ def render_editable_entries_table(
                         st.rerun()
                     else:
                         st.error(res_u.get("message"))
+
+    st.markdown("</div>", unsafe_allow_html=True)
 
 def build_excel_bytes(sheets_dict, summary_rows=None):
     output = io.BytesIO()
@@ -999,7 +1016,7 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. CENTERED HORIZONTAL NAVIGATION DIRECTLY BELOW BANNER
+# 6. SINGLE-LINE CENTERED HORIZONTAL NAVIGATION DIRECTLY BELOW BANNER
 # -----------------------------------------------------------------------------
 TABS = [
     "1. Dr Fees",
