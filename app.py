@@ -279,14 +279,21 @@ def render_login_gate():
 
     is_owner_role = role_choice.startswith("Owner")
     name_label = "ఓనర్ పేరు / Owner Name" if is_owner_role else "సిబ్బంది పేరు / Staff Name"
-    name_options = [OWNER_NAME] if is_owner_role else STAFF_NAMES
+    placeholder_name = "-- Select Name --"
+    if is_owner_role:
+        name_options = [OWNER_NAME]
+    else:
+        name_options = [placeholder_name] + [n for n in STAFF_NAMES if n != placeholder_name]
 
     with st.form("login_gate_form", clear_on_submit=False):
-        selected_person = st.selectbox(name_label, name_options, key="login_person_select")
+        selected_person = st.selectbox(name_label, name_options, index=0, key="login_person_select")
         entered_pin = st.text_input("PIN ఎంటర్ చేయండి / Enter PIN", type="password", placeholder="••••", key="login_pin_input")
         submitted = st.form_submit_button("🔓 లాగిన్ అవ్వండి / Login", type="primary", use_container_width=True)
 
     if submitted:
+        if not is_owner_role and selected_person == placeholder_name:
+            st.warning("⚠️ దయచేసి ముందుగా మీ పేరు ఎంచుకోండి / Please select your name first.")
+            st.stop()
         pin_clean = str(entered_pin or "").strip()
         if is_owner_role:
             if pin_clean == OWNER_PIN and OWNER_PIN:
