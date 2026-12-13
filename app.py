@@ -1479,7 +1479,8 @@ elif selected_tab == "5. Expendature":
             "ఇతర ఖర్చులు / Advance & Other Expenses"
         ])
     with c2:
-        exp_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="exp_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        exp_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="exp_staff")
         exp_cash_amt = amount_input("క్యాష్ ఖర్చు మొత్తం / Cash Expenditure (₹)*", key="exp_cash_amt")
 
     exp_notes = st.text_input("ఖర్చు వివరాలు / Expense Description*", placeholder="ఉదా: స్టాఫ్ టీ & టిఫిన్ / Ex: Staff Tea & Tiffin", key=_widget_key("exp_notes"))
