@@ -270,6 +270,10 @@ def _is_valid_staff_pin(staff_name: str, entered_pin: str) -> bool:
     if name_key in STAFF_PIN_MAP:
         return pin_clean == STAFF_PIN_MAP[name_key]
     return pin_clean in STAFF_PINS
+
+def _is_strict_staff_session() -> bool:
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    return bool(st.session_state.get("staff_session_locked", False) or locked_staff)
 def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
         return True
@@ -306,6 +310,8 @@ def render_login_gate():
             if pin_clean == active_owner_pin and active_owner_pin:
                 st.session_state["auth_role"] = "owner"
                 st.session_state["auth_user"] = selected_person
+                st.session_state["staff_locked_user"] = None
+                st.session_state["staff_session_locked"] = False
                 st.session_state["owner_unlocked"] = True
                 st.rerun()
             else:
@@ -314,6 +320,8 @@ def render_login_gate():
             if _is_valid_staff_pin(selected_person, pin_clean):
                 st.session_state["auth_role"] = "staff"
                 st.session_state["auth_user"] = selected_person
+                st.session_state["staff_locked_user"] = selected_person
+                st.session_state["staff_session_locked"] = True
                 st.session_state["owner_unlocked"] = False
                 st.rerun()
             else:
@@ -357,10 +365,11 @@ def render_login_gate():
 
     st.stop()
 def get_staff_dropdown_config():
-    logged_user = str(st.session_state.get("auth_user", "") or "").strip()
-    is_owner = (st.session_state.get("auth_role") == "owner")
-    if not is_owner and logged_user:
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    logged_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
+    if _is_strict_staff_session() and logged_user:
         return [logged_user], 0, True
+    is_owner = (st.session_state.get("auth_role") == "owner")
     opts = list(STAFF_NAMES)
     if is_owner and OWNER_NAME and OWNER_NAME not in opts:
         opts = [OWNER_NAME] + opts
@@ -378,8 +387,13 @@ def call_backend(payload: dict):
     if not APPS_SCRIPT_URL:
         return {"status": "error", "message": "APPS_SCRIPT_URL సెట్ చేయబడలేదు (Streamlit Secrets చెక్ చేయండి)."}
     enriched = dict(payload or {})
-    auth_user = str(st.session_state.get("auth_user", "") or "").strip()
+    locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+    auth_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
     auth_role = str(st.session_state.get("auth_role", "") or "").strip()
+    if _is_strict_staff_session() and locked_staff:
+        enriched["staff_name"] = locked_staff
+        if isinstance(enriched.get("data"), dict):
+            enriched["data"]["staff_name"] = locked_staff
     if auth_user:
         enriched["logged_in_as"] = auth_user
         if not enriched.get("actor_name"):
@@ -652,16 +666,26 @@ def render_editable_entries_table(
                                     st.caption("⚠️ దయచేసి అంకెలు మాత్రమే టైప్ చేయండి.")
                                     updated_vals[fname] = cur_num
                         elif ftype == "select":
-                            opts = f_spec.get("options", [])
-                            if str(cur_val) and str(cur_val) not in opts:
-                                opts = [str(cur_val)] + list(opts)
-                            idx_opt = opts.index(str(cur_val)) if str(cur_val) in opts else 0
-                            updated_vals[fname] = st.selectbox(
-                                flabel,
-                                opts,
-                                index=idx_opt,
-                                key=f"ed_inp_{tab_key}_{real_id}_{fname}",
-                            )
+                            locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
+                            if fname == "staff_name" and _is_strict_staff_session() and locked_staff:
+                                st.text_input(
+                                    flabel,
+                                    value=locked_staff,
+                                    disabled=True,
+                                    key=f"ed_inp_{tab_key}_{real_id}_{fname}_locked",
+                                )
+                                updated_vals[fname] = locked_staff
+                            else:
+                                opts = f_spec.get("options", [])
+                                if str(cur_val) and str(cur_val) not in opts:
+                                    opts = [str(cur_val)] + list(opts)
+                                idx_opt = opts.index(str(cur_val)) if str(cur_val) in opts else 0
+                                updated_vals[fname] = st.selectbox(
+                                    flabel,
+                                    opts,
+                                    index=idx_opt,
+                                    key=f"ed_inp_{tab_key}_{real_id}_{fname}",
+                                )
                         elif ftype == "date":
                             try:
                                 d_init = datetime.strptime(str(cur_val)[:10], "%Y-%m-%d").date()
@@ -1003,14 +1027,16 @@ render_login_gate()
 
 _logout_l, _logout_r = st.columns([5, 1])
 with _logout_l:
-    st.caption(
-        f"👤 లాగిన్ అయినవారు: **{st.session_state.get('auth_user', '')}** "
-        f"({str(st.session_state.get('auth_role', '')).upper()}) — స్టాఫ్ పేరు లాక్ చేయబడింది."
-    )
+    _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
+    _disp_role = "STAFF (LOCKED)" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
+    _lock_note = "స్టాఫ్ పేరు లాక్ చేయబడింది." if _is_strict_staff_session() else "Owner యాక్సెస్."
+    st.caption(f"👤 లాగిన్ అయినవారు: **{_disp_user}** ({_disp_role}) — {_lock_note}")
 with _logout_r:
     if st.button("🔒 Logout", key="btn_logout_top", use_container_width=True):
         st.session_state["auth_role"] = None
         st.session_state["auth_user"] = None
+        st.session_state["staff_locked_user"] = None
+        st.session_state["staff_session_locked"] = False
         st.session_state["owner_unlocked"] = False
         st.rerun()
 
@@ -1818,15 +1844,20 @@ elif selected_tab == "7. Monthly Report":
         if o_sub:
             if str(o_pin or "").strip() == _get_effective_owner_pin() and _get_effective_owner_pin():
                 st.session_state["owner_unlocked"] = True
-                st.session_state["auth_role"] = "owner"
+                if not _is_strict_staff_session():
+                    st.session_state["auth_role"] = "owner"
                 st.rerun()
             else:
                 st.error("❌ తప్పు Owner PIN!")
         st.stop()
-    rc1, rc2 = st.columns([4, 1])
+    rc1, rc2, rc3 = st.columns([3.2, 1, 1])
     with rc1:
         st.subheader("📊 7. Monthly Report (నెలవారీ పూర్తి నివేదిక & అన్ని లావాదేవీలు)")
     with rc2:
+        if st.button("🔒 Lock Report", use_container_width=True, key="btn_lock_tab7_report"):
+            st.session_state["owner_unlocked"] = False
+            st.rerun()
+    with rc3:
         if st.button("🔄 Refresh Data", use_container_width=True):
             st.rerun()
 
