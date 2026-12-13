@@ -1342,7 +1342,8 @@ elif selected_tab == "4. Distributor payments":
     c1, c2, c3 = st.columns(3)
     with c1:
         d_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="d_date", on_change=reset_form_keys, args=(["d_bill", "d_stock", "d_notes", "d_cash", "d_phonepe"],))
-        d_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="d_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        d_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="d_staff")
     with c2:
         bill_no = st.text_input("బిల్ నంబర్ / Bill Number", placeholder="INV-2045", key=_widget_key("d_bill"))
         stock_amt = amount_input("స్టాక్ మొత్తం / Stock Amount (₹)", key="d_stock")
