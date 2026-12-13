@@ -5,13 +5,12 @@ import plotly.express as px
 import base64
 import io
 import os
-import time
 from datetime import date, datetime
 from google import genai
 from PIL import Image
 
 # -----------------------------------------------------------------------------
-# 1. PAGE CONFIG
+# 1. PAGE CONFIG (Sidebar collapsed, full-width horizontal workspace)
 # -----------------------------------------------------------------------------
 _favicon = "🏥"
 for _logo_file in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
@@ -26,18 +25,20 @@ st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Accounts & Expenditure",
     page_icon=_favicon,
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 # -----------------------------------------------------------------------------
-# 2. CUSTOM CSS (Single-line UI, Clean Sidebar & Tables, Instant Speed)
+# 2. CUSTOM CSS (No Sidebar, Centered Nav Below Banner, Crisp Tables & Card)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
     [data-testid="stToolbarActions"],
     [data-testid="stDecoration"],
     .stDeployButton,
-    button[kind="header"] {
+    button[kind="header"],
+    [data-testid="stSidebar"],
+    [data-testid="collapsedControl"] {
         display: none !important;
     }
     #MainMenu {
@@ -48,9 +49,9 @@ st.markdown("""
         background: transparent !important;
     }
     .block-container {
-        padding-top: 1.6rem !important;
+        padding-top: 1.8rem !important;
         padding-bottom: 1.8rem !important;
-        max-width: 1440px !important;
+        max-width: 1380px !important;
     }
 
     /* Banner Styling */
@@ -59,7 +60,7 @@ st.markdown("""
         padding: 1rem 1.4rem;
         border-radius: 12px;
         color: #ffffff;
-        margin-bottom: 0.8rem;
+        margin-bottom: 0.75rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -108,31 +109,38 @@ st.markdown("""
         white-space: nowrap !important;
     }
 
-    /* Sidebar Navigation Styling */
-    [data-testid="stSidebar"] div[role="radiogroup"] {
+    /* Centered Horizontal Navigation Bar Directly Below Banner */
+    [data-testid="stRadio"] {
         display: flex !important;
         flex-direction: column !important;
-        gap: 6px !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 100% !important;
     }
-    [data-testid="stSidebar"] div[role="radiogroup"] label {
-        white-space: nowrap !important;
-        padding: 6px 10px !important;
-        border-radius: 8px !important;
-        font-weight: 700 !important;
+    [data-testid="stRadio"] > label {
+        display: none !important;
     }
-
-    /* Horizontal radio (Report View) */
-    .stMain div[role="radiogroup"] {
+    div[role="radiogroup"] {
         display: flex !important;
+        flex-direction: row !important;
         flex-wrap: wrap !important;
-        gap: 8px !important;
+        justify-content: center !important;
+        align-items: center !important;
+        margin: 0 auto !important;
         width: fit-content !important;
+        max-width: 100% !important;
+        gap: 8px !important;
+        background-color: rgba(15, 118, 110, 0.08) !important;
+        padding: 8px 12px !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(15, 118, 110, 0.25) !important;
     }
-    .stMain div[role="radiogroup"] label {
-        white-space: nowrap !important;
-        padding: 4px 10px !important;
+    div[role="radiogroup"] label {
+        padding: 5px 10px !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
+        font-size: 0.92rem !important;
+        white-space: nowrap !important;
     }
 
     input::placeholder {
@@ -150,10 +158,10 @@ st.markdown("""
 
     /* Compact Edit & Delete icon buttons */
     button[kind="secondary"] {
-        padding: 0.08rem 0.34rem !important;
+        padding: 0.06rem 0.3rem !important;
         font-size: 0.78rem !important;
-        min-height: 1.55rem !important;
-        height: 1.55rem !important;
+        min-height: 1.5rem !important;
+        height: 1.5rem !important;
         line-height: 1.0 !important;
         border-radius: 5px !important;
     }
@@ -169,7 +177,7 @@ st.markdown("""
         overflow: hidden;
         text-overflow: ellipsis;
         font-size: 0.86rem !important;
-        padding: 1px 0;
+        padding: 2px 0;
     }
     .tbl-hdr {
         white-space: nowrap !important;
@@ -180,13 +188,58 @@ st.markdown("""
         color: #5eead4;
     }
 
-    /* Inline Copy + Download bar for WhatsApp report */
-    .wa-toolbar {
+    /* WhatsApp Report Card with Top-Right Copy + Download Icon Buttons */
+    .wa-card {
+        background: #18181b;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 10px;
+        padding: 12px 14px 14px 14px;
+        margin-top: 4px;
+        margin-bottom: 10px;
+    }
+    .wa-card-header {
         display: flex;
         align-items: center;
-        justify-content: flex-end;
-        gap: 8px;
-        margin-bottom: 6px;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .wa-card-title {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: #99f6e4;
+    }
+    .wa-card-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .wa-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: #27272a;
+        color: #ffffff;
+        font-size: 0.92rem;
+        cursor: pointer;
+        text-decoration: none;
+    }
+    .wa-icon-btn:hover {
+        background: #0f766e;
+        border-color: #2dd4bf;
+    }
+    .wa-pre {
+        margin: 0;
+        white-space: pre-wrap;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.88rem;
+        line-height: 1.42;
+        color: #f4f4f5;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -251,12 +304,12 @@ else:
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def _cached_get_all_data(url: str, cache_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=10)
+        resp = requests.post(url, json={"action": "get_all_data"}, timeout=6)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
@@ -416,7 +469,7 @@ def call_backend(payload: dict):
         enriched["deleted_by"] = auth_user
 
     try:
-        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=10)
+        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=6)
         res_json = resp.json()
         if res_json.get("status") == "success":
             bump_cache_epoch()
@@ -464,7 +517,6 @@ def reset_form_keys(keys_to_clear):
         st.session_state[f"_ver_{k}"] = cur_ver + 1
 
 def amount_input(label: str, key: str, default_val: float = None, on_enter_callback=None) -> float:
-    """Clean amount input with 0.00 watermark and instant Enter-key save."""
     wkey = _widget_key(key)
     init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
     raw_val = st.text_input(
@@ -603,7 +655,7 @@ def render_editable_entries_table(
     recalc_fn=None,
     display_cols_override=None,
 ):
-    """Single-line table with clean column headers, small Edit/Delete icons, and no extra empty rows."""
+    """Single-line table with clean column sizing, compact Edit/Delete icons, and zero extra rows."""
     if raw_df is None or raw_df.empty:
         return
 
@@ -621,7 +673,7 @@ def render_editable_entries_table(
     edit_state_key = f"editing_row_{tab_key}"
     editing_real_id = st.session_state.get(edit_state_key, None)
 
-    default_hide = {"notes", "_seq_sort", "created_at", "updated_at", "actor_role"}
+    default_hide = {"notes", "_seq_sort", "created_at", "updated_at", "actor_role", "txn_type"}
     if display_cols_override:
         base_cols = [c for c in display_cols_override if c in disp_df.columns]
     else:
@@ -630,17 +682,17 @@ def render_editable_entries_table(
     col_weights = []
     for c in base_cols:
         if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
-            col_weights.append(1.05)
+            col_weights.append(1.15)
         elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category", "actor_name"):
-            col_weights.append(1.3)
+            col_weights.append(1.4)
         else:
-            col_weights.append(0.95)
-    col_weights.append(0.85)
+            col_weights.append(1.0)
+    col_weights.append(0.8)
 
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
         hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
-    hdr_cols[-1].markdown("<div class='tbl-hdr'>Edit / Del</div>", unsafe_allow_html=True)
+    hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
     st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.22;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
@@ -955,7 +1007,7 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
             b.metric("Retained in Counter", f"₹{m_map['Total Retained in Counter']:,.2f}")
 
     def _clean_sub_disp(sub_df):
-        out = sub_df.drop(columns=[c for c in ["notes", "created_at", "updated_at", "actor_role"] if c in sub_df.columns]).copy()
+        out = sub_df.drop(columns=[c for c in ["notes", "created_at", "updated_at", "actor_role", "txn_type"] if c in sub_df.columns]).copy()
         out["date"] = out["date"].apply(format_ddmmyyyy)
         for _id_c, _pfx in [("entry_id", ""), ("txn_id", "DIST")]:
             if _id_c in out.columns:
@@ -1021,7 +1073,7 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. SIDEBAR NAVIGATION
+# 6. HORIZONTAL NAVIGATION DIRECTLY BELOW BANNER
 # -----------------------------------------------------------------------------
 TABS = [
     "1. Dr Fees",
@@ -1033,30 +1085,32 @@ TABS = [
     "7. Distributor Payments",
 ]
 
-with st.sidebar:
-    st.markdown("### Navigation")
-    prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
-    selected_tab = st.radio(
-        "Sections",
-        TABS,
-        label_visibility="collapsed",
-        key="main_nav_tab_radio",
-    )
-    if prev_selected_tab == "6. Monthly Report" and selected_tab != "6. Monthly Report":
-        st.session_state["owner_unlocked"] = False
-    st.session_state["_prev_selected_tab"] = selected_tab
+prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
+selected_tab = st.radio(
+    "Select Section",
+    TABS,
+    horizontal=True,
+    key="main_nav_tab_radio",
+)
+if prev_selected_tab == "6. Monthly Report" and selected_tab != "6. Monthly Report":
+    st.session_state["owner_unlocked"] = False
+st.session_state["_prev_selected_tab"] = selected_tab
 
-    st.divider()
+_u_col, _l_col = st.columns([6, 1])
+with _u_col:
     _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
     _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
     st.caption(f"User: **{_disp_user}** ({_disp_role})")
-    if st.button("Logout", key="btn_logout_sidebar", use_container_width=True):
+with _l_col:
+    if st.button("Logout", key="btn_logout_top", use_container_width=True):
         st.session_state["auth_role"] = None
         st.session_state["auth_user"] = None
         st.session_state["staff_locked_user"] = None
         st.session_state["staff_session_locked"] = False
         st.session_state["owner_unlocked"] = False
         st.rerun()
+
+st.divider()
 
 EXPENSE_CATEGORY_OPTIONS = [
     "Select",
@@ -1132,6 +1186,7 @@ if selected_tab == "1. Dr Fees":
             id_col="entry_id",
             prefix="DR",
             add_action="add_dr_fee",
+            display_cols_override=["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "actor_name"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1206,6 +1261,7 @@ elif selected_tab == "2. OP Sale":
             id_col="entry_id",
             prefix="OP",
             add_action="add_op_sale",
+            display_cols_override=["entry_id", "date", "staff_name", "cash", "phonepe", "total", "actor_name"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1433,6 +1489,7 @@ elif selected_tab == "4. Expendature":
             id_col="entry_id",
             prefix="EXP",
             add_action="add_expenditure",
+            display_cols_override=["entry_id", "date", "staff_name", "category", "cash_amount", "actor_name"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1556,39 +1613,45 @@ Actual Cash: ₹{actual_cash:,.0f}
 Handover to Owner: ₹{handover_amt:,.0f}
 Next Day Counter Cash: ₹{retained_cash:,.0f}
 """
-    st.code(wa_msg, language="text")
-
-    # Copy & Download placed right beside each other cleanly
     _copy_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
-    _dl_col, _cp_col, _sp_col = st.columns([1.4, 1.3, 5.3])
-    with _dl_col:
-        st.download_button(
-            label="⬇ Download",
-            data=wa_msg.encode("utf-8"),
-            file_name=f"WhatsApp_Report_{sel_ddmmyyyy.replace('/', '-')}.txt",
-            mime="text/plain",
-            use_container_width=True,
-            key="btn_dl_wa_report",
-        )
-    with _cp_col:
-        st.components.v1.html(
-            f"""
-            <button onclick="copyWaReport()" style="
-                width:100%; padding:7px 12px; border-radius:7px; border:1px solid rgba(150,150,150,0.4);
-                background:#0f766e; color:#ffffff; font-weight:700; font-size:0.9rem; cursor:pointer;">
-                📋 Copy
-            </button>
-            <script>
-            function copyWaReport() {{
-                const txt = atob("{_copy_b64}");
-                const bytes = Uint8Array.from(txt, c => c.charCodeAt(0));
-                const decoded = new TextDecoder().decode(bytes);
-                navigator.clipboard.writeText(decoded).catch(() => {{}});
-            }}
-            </script>
-            """,
-            height=42,
-        )
+    _dl_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
+    _dl_fname = f"WhatsApp_Report_{sel_ddmmyyyy.replace('/', '-')}.txt"
+    _escaped_pre = (
+        wa_msg.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    )
+
+    st.components.v1.html(
+        f"""
+        <div style="
+            background:#18181b; border:1px solid rgba(255,255,255,0.14); border-radius:10px;
+            padding:12px 14px; font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; color:#f4f4f5;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1);">
+                <span style="font-size:12px; font-weight:700; color:#99f6e4;">WhatsApp Report Card</span>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button onclick="copyWaCard()" title="Copy" style="
+                        width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
+                        background:#27272a; color:#ffffff; font-size:14px; cursor:pointer;">📋</button>
+                    <a href="data:text/plain;base64,{_dl_b64}" download="{_dl_fname}" title="Download" style="
+                        display:inline-flex; align-items:center; justify-content:center;
+                        width:30px; height:30px; border-radius:6px; border:1px solid rgba(255,255,255,0.18);
+                        background:#27272a; color:#ffffff; font-size:14px; text-decoration:none;">⬇</a>
+                </div>
+            </div>
+            <pre style="margin:0; white-space:pre-wrap; font-size:13px; line-height:1.42; color:#f4f4f5;">{_escaped_pre}</pre>
+        </div>
+        <script>
+        function copyWaCard() {{
+            const raw = atob("{_copy_b64}");
+            const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+            const text = new TextDecoder().decode(bytes);
+            navigator.clipboard.writeText(text).catch(() => {{}});
+        }}
+        </script>
+        """,
+        height=390,
+    )
 
     if not df_handover.empty:
         st.markdown("#### Owner Handover Entries")
@@ -1604,6 +1667,7 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}
             id_col="entry_id",
             prefix="HO",
             add_action="add_handover",
+            display_cols_override=["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_cash_out", "actual_cash", "handover_to_owner", "retained_in_counter"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1831,7 +1895,7 @@ elif selected_tab == "7. Distributor Payments":
             dh2.metric("Total Paid", f"₹{prev_dist_paid:,.2f}")
             dh3.metric("Pending Balance", f"₹{prev_dist_bal:,.2f}")
 
-            disp_d_hist = sort_sequential_df(d_hist, "txn_id", ascending=True, prefix="DIST").drop(columns=[c for c in ["notes", "created_at", "updated_at", "actor_role"] if c in d_hist.columns]).copy()
+            disp_d_hist = sort_sequential_df(d_hist, "txn_id", ascending=True, prefix="DIST").drop(columns=[c for c in ["notes", "created_at", "updated_at", "actor_role", "txn_type"] if c in d_hist.columns]).copy()
             disp_d_hist["date"] = disp_d_hist["date"].apply(format_ddmmyyyy)
             disp_d_hist["balance_amount"] = disp_d_hist["balance_amount"].apply(lambda x: max(0.0, float(x)))
             st.dataframe(disp_d_hist, use_container_width=True, hide_index=True)
