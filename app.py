@@ -957,7 +957,8 @@ if selected_tab == "1. OP Sale":
         op_date = st.date_input("తేదీ / Date (DD/MM/YYYY)*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
         op_cash = amount_input("క్యాష్ / Cash (₹)", key="op_cash")
     with c2:
-        op_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", STAFF_NAMES, key="op_staff")
+        _s_opts, _s_idx = get_staff_dropdown_config()
+        op_staff = st.selectbox("సిబ్బంది పేరు / Staff Name", _s_opts, index=_s_idx, key="op_staff")
         op_phonepe = amount_input("ఫోన్‌పే / PhonePe UPI (₹)", key="op_phonepe")
 
     op_notes = st.text_input("వివరాలు / Notes & Remarks (Optional)", placeholder="ఉదా: OP సేల్స్ / Ex: Morning & Evening OP Sales", key=_widget_key("op_notes"))
