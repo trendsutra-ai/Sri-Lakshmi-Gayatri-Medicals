@@ -237,7 +237,7 @@ st.markdown(f"""
     {logo_html}
     <div class="banner-text-box">
         <div class="banner-title">Sri Lakshmi Gayatri Medicals</div>
-        <div class="banner-subtitle">Daily, Monthly Accounts &amp; Expenditure</div>
+        <div class="banner-subtitle">Daily, Monthly Accounts, Distributor Payments &amp; Expenditure</div>
     </div>
 </div>
 """, unsafe_allow_html=True)
