@@ -232,10 +232,10 @@ st.markdown(f"""
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
-OWNER_NAMES = st.secrets.get("OWNER_NAMES", [])
 STAFF_NAMES = st.secrets.get("STAFF_NAMES", ["Hemachandra", "Staff 2"])
 STAFF_PIN = str(st.secrets.get("STAFF_PIN", "1111")).strip()
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "9999")).strip()
+OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
 def render_login_gate():
     if st.session_state.get("auth_role") in ("staff", "owner"):
