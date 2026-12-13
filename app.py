@@ -5,7 +5,7 @@ import plotly.express as px
 import base64
 import io
 import os
-import json
+import time
 from datetime import date, datetime
 from google import genai
 from PIL import Image
@@ -26,11 +26,11 @@ st.set_page_config(
     page_title="Sri Lakshmi Gayatri Medicals — Accounts & Expenditure",
     page_icon=_favicon,
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 # -----------------------------------------------------------------------------
-# 2. CUSTOM CSS (Single-line UI, Clean Tables, Instant Polish)
+# 2. CUSTOM CSS (Single-line UI, Clean Sidebar & Tables, Instant Speed)
 # -----------------------------------------------------------------------------
 st.markdown("""
 <style>
@@ -48,24 +48,24 @@ st.markdown("""
         background: transparent !important;
     }
     .block-container {
-        padding-top: 2.2rem !important;
-        padding-bottom: 2rem !important;
-        max-width: 1380px !important;
+        padding-top: 1.6rem !important;
+        padding-bottom: 1.8rem !important;
+        max-width: 1440px !important;
     }
 
     /* Banner Styling */
     .top-banner {
         background: linear-gradient(135deg, #0f766e 0%, #115e59 55%, #134e4a 100%);
-        padding: 1.15rem 1.6rem;
-        border-radius: 14px;
+        padding: 1rem 1.4rem;
+        border-radius: 12px;
         color: #ffffff;
-        margin-bottom: 0.9rem;
+        margin-bottom: 0.8rem;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
         justify-content: center;
-        gap: 16px;
-        box-shadow: 0 6px 20px rgba(15, 118, 110, 0.25);
+        gap: 14px;
+        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.25);
         text-align: center;
     }
     .banner-text-box {
@@ -77,95 +77,62 @@ st.markdown("""
     .banner-title {
         margin: 0;
         color: #ffffff;
-        font-size: clamp(1.8rem, 3.3vw, 2.85rem);
+        font-size: clamp(1.65rem, 3vw, 2.5rem);
         font-weight: 800;
         line-height: 1.15;
-        letter-spacing: 0.3px;
     }
     .banner-subtitle {
-        margin: 4px 0 0 0;
+        margin: 3px 0 0 0;
         color: #ccfbf1;
-        font-size: clamp(1.02rem, 1.5vw, 1.25rem);
+        font-size: clamp(0.95rem, 1.35vw, 1.15rem);
         font-weight: 600;
-        letter-spacing: 0.3px;
     }
 
-    /* Clean Single-Line Labels & Inputs */
+    /* Single-line labels and crisp typography */
     html, body, [class*="st-"], .stMarkdown, .stMarkdown p, .stMarkdown li,
     label, .stTextInput label, .stSelectbox label, .stDateInput label, .stRadio label,
     .stCheckbox label, .stAlert, .stCaption, [data-testid="stCaptionContainer"] {
-        font-size: 0.98rem !important;
-        line-height: 1.35 !important;
+        font-size: 0.94rem !important;
+        line-height: 1.3 !important;
     }
     label, .stTextInput label, .stSelectbox label, .stDateInput label,
     [data-testid="stMetricLabel"], .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4 {
         white-space: nowrap !important;
     }
     input, textarea, select, [data-testid="stDataFrame"], [data-testid="stTable"], code, pre {
-        font-size: 0.98rem !important;
-    }
-    h1, .stMarkdown h1 {
-        font-size: 1.55rem !important;
-        font-weight: 800 !important;
-    }
-    h2, .stMarkdown h2 {
-        font-size: 1.35rem !important;
-        font-weight: 800 !important;
-    }
-    h3, .stMarkdown h3, [data-testid="stSubheader"] {
-        font-size: 1.2rem !important;
-        font-weight: 700 !important;
-    }
-    h4, .stMarkdown h4 {
-        font-size: 1.05rem !important;
-        font-weight: 700 !important;
-    }
-    [data-testid="stMetricLabel"] {
-        font-size: 0.92rem !important;
-        font-weight: 600 !important;
+        font-size: 0.94rem !important;
     }
     [data-testid="stMetricValue"] {
-        font-size: 1.35rem !important;
+        font-size: 1.25rem !important;
         font-weight: 800 !important;
         white-space: nowrap !important;
     }
 
-    /* Centered Navigation Radio Bar */
-    [data-testid="stRadio"] {
+    /* Sidebar Navigation Styling */
+    [data-testid="stSidebar"] div[role="radiogroup"] {
         display: flex !important;
         flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        width: 100% !important;
+        gap: 6px !important;
     }
-    [data-testid="stRadio"] > label {
-        display: block !important;
-        width: 100% !important;
-        text-align: center !important;
-        font-size: 1.02rem !important;
-        font-weight: 700 !important;
-        margin-bottom: 6px !important;
-    }
-    div[role="radiogroup"] {
-        display: flex !important;
-        flex-wrap: wrap !important;
-        justify-content: center !important;
-        align-items: center !important;
-        margin: 0 auto !important;
-        width: fit-content !important;
-        max-width: 100% !important;
-        gap: 8px !important;
-        background-color: rgba(15, 118, 110, 0.08) !important;
-        padding: 10px 14px !important;
-        border-radius: 12px !important;
-        border: 1px solid rgba(15, 118, 110, 0.25) !important;
-    }
-    div[role="radiogroup"] label {
-        padding: 5px 11px !important;
+    [data-testid="stSidebar"] div[role="radiogroup"] label {
+        white-space: nowrap !important;
+        padding: 6px 10px !important;
         border-radius: 8px !important;
         font-weight: 700 !important;
-        font-size: 0.95rem !important;
+    }
+
+    /* Horizontal radio (Report View) */
+    .stMain div[role="radiogroup"] {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        width: fit-content !important;
+    }
+    .stMain div[role="radiogroup"] label {
         white-space: nowrap !important;
+        padding: 4px 10px !important;
+        border-radius: 8px !important;
+        font-weight: 700 !important;
     }
 
     input::placeholder {
@@ -174,36 +141,52 @@ st.markdown("""
     }
 
     .stButton>button, .stDownloadButton>button {
-        border-radius: 8px;
+        border-radius: 7px;
         font-weight: 700;
-        padding: 0.5rem 0.9rem;
-        font-size: 0.96rem !important;
+        padding: 0.45rem 0.8rem;
+        font-size: 0.92rem !important;
         white-space: nowrap !important;
     }
+
+    /* Compact Edit & Delete icon buttons */
     button[kind="secondary"] {
-        padding: 0.18rem 0.45rem !important;
-        font-size: 0.82rem !important;
-        min-height: 1.7rem !important;
+        padding: 0.08rem 0.34rem !important;
+        font-size: 0.78rem !important;
+        min-height: 1.55rem !important;
+        height: 1.55rem !important;
         line-height: 1.0 !important;
-    }
-    [data-testid="stHorizontalBlock"] {
-        gap: 0.45rem !important;
+        border-radius: 5px !important;
     }
 
-    /* Crisp Single-Line Table Cells */
+    [data-testid="stHorizontalBlock"] {
+        gap: 0.35rem !important;
+        align-items: center;
+    }
+
+    /* Single-line table cells */
     .tbl-cell {
         white-space: nowrap !important;
         overflow: hidden;
         text-overflow: ellipsis;
-        font-size: 0.92rem !important;
-        padding-top: 2px;
-        padding-bottom: 2px;
+        font-size: 0.86rem !important;
+        padding: 1px 0;
     }
     .tbl-hdr {
         white-space: nowrap !important;
-        font-size: 0.9rem !important;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 0.84rem !important;
         font-weight: 700 !important;
-        color: #99f6e4;
+        color: #5eead4;
+    }
+
+    /* Inline Copy + Download bar for WhatsApp report */
+    .wa-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-bottom: 6px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -211,6 +194,7 @@ st.markdown("""
 # -----------------------------------------------------------------------------
 # 3. LOGO & HEADER BANNER
 # -----------------------------------------------------------------------------
+@st.cache_data(show_spinner=False)
 def get_logo_base64():
     for fname in ["logo.png", "logo.jpg", "logo.jpeg", "logo.webp"]:
         if os.path.exists(fname):
@@ -224,9 +208,9 @@ def get_logo_base64():
 logo_src = get_logo_base64()
 logo_html = (
     f'<img src="{logo_src}" alt="Logo" '
-    f'style="width:86px;height:86px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
+    f'style="width:76px;height:76px;border-radius:50%;object-fit:cover;background:transparent;flex-shrink:0;" />'
     if logo_src
-    else '<div style="width:86px;height:86px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:bold;flex-shrink:0;">🏥</div>'
+    else '<div style="width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,0.18);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;flex-shrink:0;">🏥</div>'
 )
 
 st.markdown(f"""
@@ -240,7 +224,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # -----------------------------------------------------------------------------
-# 4. SECRETS, AUTH & SPEED HELPERS
+# 4. SECRETS, AUTH & FAST BACKEND
 # -----------------------------------------------------------------------------
 APPS_SCRIPT_URL = st.secrets.get("APPS_SCRIPT_URL", "")
 GEMINI_KEYS = st.secrets.get("GEMINI_KEYS", [])
@@ -267,17 +251,21 @@ else:
 OWNER_PIN = str(st.secrets.get("OWNER_PIN", "1111")).strip()
 OWNER_NAME = str(st.secrets.get("OWNER_NAME", "Dr K.V.Ram Kumar")).strip()
 
-@st.cache_data(ttl=20, show_spinner=False)
-def _cached_get_all_data(url: str):
+@st.cache_data(ttl=60, show_spinner=False)
+def _cached_get_all_data(url: str, cache_epoch: int):
     if not url:
-        return {"status": "error", "message": "APPS_SCRIPT_URL is not configured in Secrets."}
+        return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=15)
+        resp = requests.post(url, json={"action": "get_all_data"}, timeout=10)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
 
-def clear_data_cache():
+def get_cache_epoch() -> int:
+    return int(st.session_state.get("_cache_epoch", 0))
+
+def bump_cache_epoch():
+    st.session_state["_cache_epoch"] = get_cache_epoch() + 1
     _cached_get_all_data.clear()
 
 def _get_effective_owner_pin() -> str:
@@ -407,7 +395,7 @@ def call_backend(payload: dict):
     action = enriched.get("action", "")
 
     if action == "get_all_data":
-        return _cached_get_all_data(APPS_SCRIPT_URL)
+        return _cached_get_all_data(APPS_SCRIPT_URL, get_cache_epoch())
 
     locked_staff = str(st.session_state.get("staff_locked_user", "") or "").strip()
     auth_user = (locked_staff or str(st.session_state.get("auth_user", "") or "").strip())
@@ -428,10 +416,10 @@ def call_backend(payload: dict):
         enriched["deleted_by"] = auth_user
 
     try:
-        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=15)
+        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=10)
         res_json = resp.json()
         if res_json.get("status") == "success":
-            clear_data_cache()
+            bump_cache_epoch()
         return res_json
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
@@ -476,7 +464,7 @@ def reset_form_keys(keys_to_clear):
         st.session_state[f"_ver_{k}"] = cur_ver + 1
 
 def amount_input(label: str, key: str, default_val: float = None, on_enter_callback=None) -> float:
-    """Clean amount box with 0.00 placeholder and optional instant Enter-key save."""
+    """Clean amount input with 0.00 watermark and instant Enter-key save."""
     wkey = _widget_key(key)
     init_str = f"{default_val:.2f}" if (default_val is not None and default_val > 0) else ""
     raw_val = st.text_input(
@@ -615,7 +603,7 @@ def render_editable_entries_table(
     recalc_fn=None,
     display_cols_override=None,
 ):
-    """Clean single-line table with only actual data rows, Edit/Delete actions, and instant Save."""
+    """Single-line table with clean column headers, small Edit/Delete icons, and no extra empty rows."""
     if raw_df is None or raw_df.empty:
         return
 
@@ -642,18 +630,18 @@ def render_editable_entries_table(
     col_weights = []
     for c in base_cols:
         if c in (id_col, "date", "ip_num", "room_num", "bill_no", "admit_date", "discharge_date"):
-            col_weights.append(1.1)
+            col_weights.append(1.05)
         elif c in ("staff_name", "patient_name", "distributor_name", "doctor_name", "category", "actor_name"):
-            col_weights.append(1.35)
+            col_weights.append(1.3)
         else:
-            col_weights.append(1.0)
-    col_weights.append(1.2)
+            col_weights.append(0.95)
+    col_weights.append(0.85)
 
     hdr_cols = st.columns(col_weights)
     for idx_c, c in enumerate(base_cols):
-        hdr_cols[idx_c].markdown(f"<div class='tbl-hdr'>{c}</div>", unsafe_allow_html=True)
-    hdr_cols[-1].markdown("<div class='tbl-hdr'>Actions</div>", unsafe_allow_html=True)
-    st.markdown("<hr style='margin:3px 0 5px 0;opacity:0.25;'>", unsafe_allow_html=True)
+        hdr_cols[idx_c].markdown(f"<div class='tbl-hdr' title='{c}'>{c}</div>", unsafe_allow_html=True)
+    hdr_cols[-1].markdown("<div class='tbl-hdr'>Edit / Del</div>", unsafe_allow_html=True)
+    st.markdown("<hr style='margin:2px 0 4px 0;opacity:0.22;'>", unsafe_allow_html=True)
 
     for r_idx in range(len(disp_df)):
         row_disp = disp_df.iloc[r_idx]
@@ -667,19 +655,19 @@ def render_editable_entries_table(
             if c in ("date", "admit_date", "discharge_date"):
                 val_str = format_ddmmyyyy(val)
             elif isinstance(val, (int, float)) and c not in (id_col, "ip_num", "room_num", "bill_no"):
-                val_str = f"₹{float(val):,.2f}"
+                val_str = f"₹{float(val):,.0f}" if float(val).is_integer() else f"₹{float(val):,.2f}"
             else:
                 val_str = str(val)
             row_cols[idx_c].markdown(f"<div class='tbl-cell' title='{val_str}'>{val_str}</div>", unsafe_allow_html=True)
 
         with row_cols[-1]:
-            b1, b2, _ = st.columns([0.95, 1.0, 0.8])
+            b1, b2 = st.columns(2)
             with b1:
-                if st.button("Edit", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}"):
+                if st.button("✏️", key=f"ed_btn_{tab_key}_{r_idx}_{real_id}", help="Edit"):
                     st.session_state[edit_state_key] = None if is_editing else real_id
                     st.rerun()
             with b2:
-                del_clicked = st.button("Delete", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}")
+                del_clicked = st.button("🗑️", key=f"dl_btn_{tab_key}_{r_idx}_{real_id}", help="Delete")
 
         if del_clicked:
             if not real_id:
@@ -1006,20 +994,6 @@ def render_tab_daily_monthly_reports(tab_key, tab_label, df, selected_date_obj, 
 # -----------------------------------------------------------------------------
 render_login_gate()
 
-_logout_l, _logout_r = st.columns([5, 1])
-with _logout_l:
-    _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
-    _disp_role = "STAFF (LOCKED)" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
-    st.caption(f"Logged in: **{_disp_user}** ({_disp_role})")
-with _logout_r:
-    if st.button("Logout", key="btn_logout_top", use_container_width=True):
-        st.session_state["auth_role"] = None
-        st.session_state["auth_user"] = None
-        st.session_state["staff_locked_user"] = None
-        st.session_state["staff_session_locked"] = False
-        st.session_state["owner_unlocked"] = False
-        st.rerun()
-
 all_res = call_backend({"action": "get_all_data"})
 
 if all_res.get("status") == "success":
@@ -1047,11 +1021,11 @@ df_exp = to_num(df_exp, ["cash_amount"])
 df_handover = to_num(df_handover, ["opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter"])
 
 # -----------------------------------------------------------------------------
-# 6. NAVIGATION — 7 TABS (Distributor Payments placed at #7)
+# 6. SIDEBAR NAVIGATION
 # -----------------------------------------------------------------------------
 TABS = [
-    "1. OP Sale",
-    "2. Dr Fees",
+    "1. Dr Fees",
+    "2. OP Sale",
     "3. IP Sale",
     "4. Expendature",
     "5. Owner Handover",
@@ -1059,20 +1033,33 @@ TABS = [
     "7. Distributor Payments",
 ]
 
-prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
-selected_tab = st.radio(
-    "Select Section",
-    TABS,
-    horizontal=True,
-    key="main_nav_tab_radio",
-)
-if prev_selected_tab == "6. Monthly Report" and selected_tab != "6. Monthly Report":
-    st.session_state["owner_unlocked"] = False
-st.session_state["_prev_selected_tab"] = selected_tab
+with st.sidebar:
+    st.markdown("### Navigation")
+    prev_selected_tab = st.session_state.get("_prev_selected_tab", None)
+    selected_tab = st.radio(
+        "Sections",
+        TABS,
+        label_visibility="collapsed",
+        key="main_nav_tab_radio",
+    )
+    if prev_selected_tab == "6. Monthly Report" and selected_tab != "6. Monthly Report":
+        st.session_state["owner_unlocked"] = False
+    st.session_state["_prev_selected_tab"] = selected_tab
 
-st.divider()
+    st.divider()
+    _disp_user = st.session_state.get("staff_locked_user") or st.session_state.get("auth_user", "")
+    _disp_role = "STAFF" if _is_strict_staff_session() else str(st.session_state.get("auth_role", "")).upper()
+    st.caption(f"User: **{_disp_user}** ({_disp_role})")
+    if st.button("Logout", key="btn_logout_sidebar", use_container_width=True):
+        st.session_state["auth_role"] = None
+        st.session_state["auth_user"] = None
+        st.session_state["staff_locked_user"] = None
+        st.session_state["staff_session_locked"] = False
+        st.session_state["owner_unlocked"] = False
+        st.rerun()
 
-EXPENSE_CATEGORIES = [
+EXPENSE_CATEGORY_OPTIONS = [
+    "Select",
     "Distributor Payment",
     "Tea & Tiffin",
     "Covers & Stationery",
@@ -1083,83 +1070,10 @@ EXPENSE_CATEGORIES = [
 ]
 
 # =============================================================================
-# TAB 1: 1. OP Sale
+# TAB 1: 1. Dr Fees
 # =============================================================================
-if selected_tab == "1. OP Sale":
-    st.subheader("1. OP Sale")
-
-    def _submit_op_sale():
-        st.session_state["_trigger_save_op"] = True
-
-    c1, c2 = st.columns(2)
-    with c1:
-        op_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
-        op_cash = amount_input("Cash (₹)", key="op_cash", on_enter_callback=_submit_op_sale)
-    with c2:
-        op_staff = render_staff_selector("Staff Name", "op_staff")
-        op_phonepe = amount_input("PhonePe UPI (₹)", key="op_phonepe", on_enter_callback=_submit_op_sale)
-
-    op_notes = st.text_input("Notes (Optional)", placeholder="Morning & Evening OP Sales", key=_widget_key("op_notes"), on_change=_submit_op_sale)
-    op_total = op_cash + op_phonepe
-
-    sel_iso = to_iso_date(op_date)
-    next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Cash", f"₹{op_cash:,.2f}")
-    m2.metric("PhonePe", f"₹{op_phonepe:,.2f}")
-    m3.metric("Total", f"₹{op_total:,.2f}")
-
-    save_op_clicked = st.button("Save OP Sale", type="primary", use_container_width=True, key="btn_save_op") or st.session_state.pop("_trigger_save_op", False)
-
-    if save_op_clicked:
-        if not op_date:
-            st.warning("Please select a date.")
-        elif op_total <= 0:
-            st.warning("Enter Cash or PhonePe amount and press Enter.")
-        else:
-            res = call_backend({
-                "action": "add_op_sale",
-                "entry_id": next_op_id,
-                "date": sel_iso,
-                "staff_name": op_staff,
-                "cash": op_cash,
-                "phonepe": op_phonepe,
-                "total": op_total,
-                "notes": op_notes,
-            })
-            if res.get("status") == "success":
-                reset_form_keys(["op_cash", "op_phonepe", "op_notes"])
-                st.toast(f"Saved OP Sale: ₹{op_total:,.2f}")
-                st.rerun()
-            else:
-                st.error(res.get("message"))
-
-    if not df_op.empty:
-        st.markdown("#### OP Sale Entries")
-        render_editable_entries_table(
-            tab_key="op",
-            sheet_name="OP_Sales",
-            raw_df=df_op,
-            id_col="entry_id",
-            prefix="OP",
-            add_action="add_op_sale",
-            editable_fields=[
-                {"name": "date", "label": "Date", "type": "date"},
-                {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-                {"name": "cash", "label": "Cash (₹)", "type": "float"},
-                {"name": "phonepe", "label": "PhonePe (₹)", "type": "float"},
-                {"name": "notes", "label": "Notes", "type": "text"},
-            ],
-            recalc_fn=lambda orig, upd: {**upd, "total": float(upd.get("cash", 0.0)) + float(upd.get("phonepe", 0.0))},
-        )
-    render_tab_daily_monthly_reports("op", "1. OP Sale", df_op, op_date, mode="cash_upi")
-
-# =============================================================================
-# TAB 2: 2. Dr Fees
-# =============================================================================
-elif selected_tab == "2. Dr Fees":
-    st.subheader("2. Dr Fees")
+if selected_tab == "1. Dr Fees":
+    st.subheader("1. Dr Fees")
 
     def _submit_dr_fee():
         st.session_state["_trigger_save_dr"] = True
@@ -1167,22 +1081,22 @@ elif selected_tab == "2. Dr Fees":
     c1, c2 = st.columns(2)
     with c1:
         dr_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="dr_date", on_change=reset_form_keys, args=(["dr_name", "dr_notes", "dr_cash", "dr_phonepe"],))
-        dr_name = st.text_input("Doctor Name (Optional)", placeholder="Dr. K V RAM KUMAR", key=_widget_key("dr_name"))
-        dr_cash = amount_input("Cash (₹)", key="dr_cash", on_enter_callback=_submit_dr_fee)
+        dr_name = st.text_input("Doctor Name", placeholder="Dr. Ramesh", key=_widget_key("dr_name"))
     with c2:
         dr_staff = render_staff_selector("Staff Name", "dr_staff")
         dr_notes = st.text_input("Notes / OP Count", placeholder="25 Patients", key=_widget_key("dr_notes"))
-        dr_phonepe = amount_input("PhonePe UPI (₹)", key="dr_phonepe", on_enter_callback=_submit_dr_fee)
 
+    a1, a2, a3 = st.columns(3)
+    with a1:
+        dr_cash = amount_input("Cash (₹)", key="dr_cash", on_enter_callback=_submit_dr_fee)
+    with a2:
+        dr_phonepe = amount_input("PhonePe (₹)", key="dr_phonepe", on_enter_callback=_submit_dr_fee)
     dr_total = dr_cash + dr_phonepe
+    with a3:
+        st.metric("Total Paid", f"₹{dr_total:,.2f}")
+
     sel_iso = to_iso_date(dr_date)
     next_dr_id = generate_sequential_entry_id("DR", df_dr, "entry_id", dr_date)
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Cash", f"₹{dr_cash:,.2f}")
-    m2.metric("PhonePe", f"₹{dr_phonepe:,.2f}")
-    m3.metric("Total", f"₹{dr_total:,.2f}")
-
     save_dr_clicked = st.button("Save Dr Fees", type="primary", use_container_width=True, key="btn_save_dr") or st.session_state.pop("_trigger_save_dr", False)
 
     if save_dr_clicked:
@@ -1228,7 +1142,80 @@ elif selected_tab == "2. Dr Fees":
             ],
             recalc_fn=lambda orig, upd: {**upd, "total": float(upd.get("cash", 0.0)) + float(upd.get("phonepe", 0.0))},
         )
-    render_tab_daily_monthly_reports("dr", "2. Dr Fees", df_dr, dr_date, mode="cash_upi")
+    render_tab_daily_monthly_reports("dr", "1. Dr Fees", df_dr, dr_date, mode="cash_upi")
+
+# =============================================================================
+# TAB 2: 2. OP Sale
+# =============================================================================
+elif selected_tab == "2. OP Sale":
+    st.subheader("2. OP Sale")
+
+    def _submit_op_sale():
+        st.session_state["_trigger_save_op"] = True
+
+    c1, c2 = st.columns(2)
+    with c1:
+        op_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="op_date", on_change=reset_form_keys, args=(["op_cash", "op_phonepe", "op_notes"],))
+    with c2:
+        op_staff = render_staff_selector("Staff Name", "op_staff")
+
+    a1, a2, a3 = st.columns(3)
+    with a1:
+        op_cash = amount_input("Cash (₹)", key="op_cash", on_enter_callback=_submit_op_sale)
+    with a2:
+        op_phonepe = amount_input("PhonePe (₹)", key="op_phonepe", on_enter_callback=_submit_op_sale)
+    op_total = op_cash + op_phonepe
+    with a3:
+        st.metric("Total Paid", f"₹{op_total:,.2f}")
+
+    op_notes = st.text_input("Notes", placeholder="Morning & Evening OP Sales", key=_widget_key("op_notes"), on_change=_submit_op_sale)
+
+    sel_iso = to_iso_date(op_date)
+    next_op_id = generate_sequential_entry_id("OP", df_op, "entry_id", op_date)
+    save_op_clicked = st.button("Save OP Sale", type="primary", use_container_width=True, key="btn_save_op") or st.session_state.pop("_trigger_save_op", False)
+
+    if save_op_clicked:
+        if not op_date:
+            st.warning("Please select a date.")
+        elif op_total <= 0:
+            st.warning("Enter Cash or PhonePe amount and press Enter.")
+        else:
+            res = call_backend({
+                "action": "add_op_sale",
+                "entry_id": next_op_id,
+                "date": sel_iso,
+                "staff_name": op_staff,
+                "cash": op_cash,
+                "phonepe": op_phonepe,
+                "total": op_total,
+                "notes": op_notes,
+            })
+            if res.get("status") == "success":
+                reset_form_keys(["op_cash", "op_phonepe", "op_notes"])
+                st.toast(f"Saved OP Sale: ₹{op_total:,.2f}")
+                st.rerun()
+            else:
+                st.error(res.get("message"))
+
+    if not df_op.empty:
+        st.markdown("#### OP Sale Entries")
+        render_editable_entries_table(
+            tab_key="op",
+            sheet_name="OP_Sales",
+            raw_df=df_op,
+            id_col="entry_id",
+            prefix="OP",
+            add_action="add_op_sale",
+            editable_fields=[
+                {"name": "date", "label": "Date", "type": "date"},
+                {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
+                {"name": "cash", "label": "Cash (₹)", "type": "float"},
+                {"name": "phonepe", "label": "PhonePe (₹)", "type": "float"},
+                {"name": "notes", "label": "Notes", "type": "text"},
+            ],
+            recalc_fn=lambda orig, upd: {**upd, "total": float(upd.get("cash", 0.0)) + float(upd.get("phonepe", 0.0))},
+        )
+    render_tab_daily_monthly_reports("op", "2. OP Sale", df_op, op_date, mode="cash_upi")
 
 # =============================================================================
 # TAB 3: 3. IP Sale
@@ -1313,23 +1300,19 @@ elif selected_tab == "3. IP Sale":
             discharge_date = "Admitted"
         ip_notes = st.text_input("Notes", placeholder="Medicine Bill", key=_widget_key("ip_notes"))
 
-    p1, p2, p3 = st.columns(3)
+    p1, p2, p3, p4 = st.columns(4)
     with p1:
         ip_total_bill = amount_input("Bill Amount (₹)", key="ip_total_bill", on_enter_callback=_submit_ip_sale)
     with p2:
-        ip_cash_paid = amount_input("Paid Cash (₹)", key="ip_cash_paid", on_enter_callback=_submit_ip_sale)
+        ip_cash_paid = amount_input("Cash (₹)", key="ip_cash_paid", on_enter_callback=_submit_ip_sale)
     with p3:
-        ip_phonepe_paid = amount_input("Paid PhonePe (₹)", key="ip_phonepe_paid", on_enter_callback=_submit_ip_sale)
-
+        ip_phonepe_paid = amount_input("PhonePe (₹)", key="ip_phonepe_paid", on_enter_callback=_submit_ip_sale)
     ip_total_paid = ip_cash_paid + ip_phonepe_paid
     ip_balance = max(0.0, ip_total_bill - ip_total_paid)
+    with p4:
+        st.metric("Total Paid", f"₹{ip_total_paid:,.2f}", delta=f"Bal ₹{ip_balance:,.0f}")
+
     next_ip_id = generate_sequential_entry_id("IP", df_ip, "entry_id", ip_entry_date)
-
-    k1, k2, k3 = st.columns(3)
-    k1.metric("Bill Amount", f"₹{ip_total_bill:,.2f}")
-    k2.metric("Paid Now", f"₹{ip_total_paid:,.2f}", delta=f"Cash ₹{ip_cash_paid:,.0f} | UPI ₹{ip_phonepe_paid:,.0f}")
-    k3.metric("Entry Balance", f"₹{ip_balance:,.2f}")
-
     save_ip_clicked = st.button("Save IP Sale", type="primary", use_container_width=True, key="btn_save_ip") or st.session_state.pop("_trigger_save_ip", False)
 
     if save_ip_clicked:
@@ -1378,6 +1361,7 @@ elif selected_tab == "3. IP Sale":
             id_col="entry_id",
             prefix="IP",
             add_action="add_ip_sale",
+            display_cols_override=["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
@@ -1385,8 +1369,8 @@ elif selected_tab == "3. IP Sale":
                 {"name": "ip_num", "label": "IP No", "type": "text"},
                 {"name": "room_num", "label": "Room No", "type": "text"},
                 {"name": "total_amount", "label": "Bill (₹)", "type": "float"},
-                {"name": "cash_paid", "label": "Paid Cash (₹)", "type": "float"},
-                {"name": "phonepe_paid", "label": "Paid PhonePe (₹)", "type": "float"},
+                {"name": "cash_paid", "label": "Cash (₹)", "type": "float"},
+                {"name": "phonepe_paid", "label": "PhonePe (₹)", "type": "float"},
                 {"name": "notes", "label": "Notes", "type": "text"},
             ],
             recalc_fn=_recalc_ip,
@@ -1394,11 +1378,10 @@ elif selected_tab == "3. IP Sale":
     render_tab_daily_monthly_reports("ip", "3. IP Sale", df_ip, ip_entry_date, mode="ip")
 
 # =============================================================================
-# TAB 4: 4. Expendature (Cash Expenses — includes Distributor Payment)
+# TAB 4: 4. Expendature
 # =============================================================================
 elif selected_tab == "4. Expendature":
     st.subheader("4. Expendature")
-    st.info("Daily Cash Expenditure — Payments in Category.")
 
     def _submit_exp():
         st.session_state["_trigger_save_exp"] = True
@@ -1406,7 +1389,7 @@ elif selected_tab == "4. Expendature":
     c1, c2 = st.columns(2)
     with c1:
         exp_date = st.date_input("Date*", value=date.today(), format="DD/MM/YYYY", key="exp_date", on_change=reset_form_keys, args=(["exp_cash_amt", "exp_notes"],))
-        exp_category = st.selectbox("Expense Category", EXPENSE_CATEGORIES, key="exp_cat_select")
+        exp_category = st.selectbox("Expense Category", EXPENSE_CATEGORY_OPTIONS, index=0, key=_widget_key("exp_cat_select"))
     with c2:
         exp_staff = render_staff_selector("Staff Name", "exp_staff")
         exp_cash_amt = amount_input("Cash Expenditure (₹)*", key="exp_cash_amt", on_enter_callback=_submit_exp)
@@ -1415,14 +1398,13 @@ elif selected_tab == "4. Expendature":
 
     sel_iso = to_iso_date(exp_date)
     next_exp_id = generate_sequential_entry_id("EXP", df_exp, "entry_id", exp_date)
-
-    st.metric("Current Cash Expense", f"₹{exp_cash_amt:,.2f}")
-
     save_exp_clicked = st.button("Save Cash Expenditure", type="primary", use_container_width=True, key="btn_save_exp") or st.session_state.pop("_trigger_save_exp", False)
 
     if save_exp_clicked:
         if not exp_date:
             st.warning("Please select a date.")
+        elif exp_category == "Select":
+            st.warning("Please select an Expense Category.")
         elif exp_cash_amt <= 0:
             st.warning("Enter Cash amount and press Enter.")
         else:
@@ -1436,7 +1418,7 @@ elif selected_tab == "4. Expendature":
                 "notes": exp_notes,
             })
             if res.get("status") == "success":
-                reset_form_keys(["exp_cash_amt", "exp_notes"])
+                reset_form_keys(["exp_cash_amt", "exp_notes", "exp_cat_select"])
                 st.toast(f"Saved Expenditure: ₹{exp_cash_amt:,.2f}")
                 st.rerun()
             else:
@@ -1454,7 +1436,7 @@ elif selected_tab == "4. Expendature":
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
-                {"name": "category", "label": "Category", "type": "select", "options": EXPENSE_CATEGORIES},
+                {"name": "category", "label": "Category", "type": "select", "options": [x for x in EXPENSE_CATEGORY_OPTIONS if x != "Select"]},
                 {"name": "cash_amount", "label": "Cash Amount (₹)", "type": "float"},
                 {"name": "notes", "label": "Notes", "type": "text"},
             ],
@@ -1463,7 +1445,7 @@ elif selected_tab == "4. Expendature":
     render_tab_daily_monthly_reports("exp", "4. Expendature", df_exp, exp_date, mode="exp")
 
 # =============================================================================
-# TAB 5: 5. Owner Handover (Distributor payments excluded from handover tally)
+# TAB 5: 5. Owner Handover
 # =============================================================================
 elif selected_tab == "5. Owner Handover":
     st.subheader("5. Owner Handover")
@@ -1501,10 +1483,9 @@ elif selected_tab == "5. Owner Handover":
     total_phonepe_in = op_p + dr_p + ip_p
     total_cash_out = exp_c
 
-    st.markdown(f"#### Daily Cash Summary — {sel_ddmmyyyy}")
     s1, s2, s3, s4 = st.columns(4)
-    s1.metric("OP Sale (Cash / UPI)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
-    s2.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
+    s1.metric("Dr Fees (Cash / UPI)", f"₹{dr_c:,.0f} / ₹{dr_p:,.0f}")
+    s2.metric("OP Sale (Cash / UPI)", f"₹{op_c:,.0f} / ₹{op_p:,.0f}")
     s3.metric("IP Sale (Cash / UPI)", f"₹{ip_c:,.0f} / ₹{ip_p:,.0f}")
     s4.metric("Cash Expenditure", f"₹{total_cash_out:,.0f}")
 
@@ -1562,8 +1543,8 @@ Staff: {ho_staff}
 Opening Cash: ₹{opening_cash:,.0f}
 
 COLLECTIONS (Cash | PhonePe):
-• OP Sale: ₹{op_c:,.0f} | ₹{op_p:,.0f}
 • Dr Fees: ₹{dr_c:,.0f} | ₹{dr_p:,.0f}
+• OP Sale: ₹{op_c:,.0f} | ₹{op_p:,.0f}
 • IP Sale: ₹{ip_c:,.0f} | ₹{ip_p:,.0f}
 • Total In: Cash ₹{total_cash_in:,.0f} | PhonePe ₹{total_phonepe_in:,.0f}
 
@@ -1575,10 +1556,12 @@ Actual Cash: ₹{actual_cash:,.0f}
 Handover to Owner: ₹{handover_amt:,.0f}
 Next Day Counter Cash: ₹{retained_cash:,.0f}
 """
-    wa_col_txt, wa_col_dl = st.columns([5, 1])
-    with wa_col_txt:
-        st.code(wa_msg, language="text")
-    with wa_col_dl:
+    st.code(wa_msg, language="text")
+
+    # Copy & Download placed right beside each other cleanly
+    _copy_b64 = base64.b64encode(wa_msg.encode("utf-8")).decode("utf-8")
+    _dl_col, _cp_col, _sp_col = st.columns([1.4, 1.3, 5.3])
+    with _dl_col:
         st.download_button(
             label="⬇ Download",
             data=wa_msg.encode("utf-8"),
@@ -1586,7 +1569,25 @@ Next Day Counter Cash: ₹{retained_cash:,.0f}
             mime="text/plain",
             use_container_width=True,
             key="btn_dl_wa_report",
-            help="Download WhatsApp Daily Report",
+        )
+    with _cp_col:
+        st.components.v1.html(
+            f"""
+            <button onclick="copyWaReport()" style="
+                width:100%; padding:7px 12px; border-radius:7px; border:1px solid rgba(150,150,150,0.4);
+                background:#0f766e; color:#ffffff; font-weight:700; font-size:0.9rem; cursor:pointer;">
+                📋 Copy
+            </button>
+            <script>
+            function copyWaReport() {{
+                const txt = atob("{_copy_b64}");
+                const bytes = Uint8Array.from(txt, c => c.charCodeAt(0));
+                const decoded = new TextDecoder().decode(bytes);
+                navigator.clipboard.writeText(decoded).catch(() => {{}});
+            }}
+            </script>
+            """,
+            height=42,
         )
 
     if not df_handover.empty:
@@ -1638,7 +1639,7 @@ elif selected_tab == "6. Monthly Report":
         st.subheader("6. Monthly Report")
     with rc2:
         if st.button("Refresh Data", use_container_width=True):
-            clear_data_cache()
+            bump_cache_epoch()
             st.rerun()
 
     all_dates = []
@@ -1685,31 +1686,31 @@ elif selected_tab == "6. Monthly Report":
 
     st.markdown(f"### Summary — {sel_month}")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Total Income (OP+Dr+IP)", f"₹{grand_total_in:,.0f}", delta=f"Cash ₹{grand_cash_in:,.0f} | UPI ₹{grand_phonepe_in:,.0f}")
+    m1.metric("Total Income (Dr+OP+IP)", f"₹{grand_total_in:,.0f}", delta=f"Cash ₹{grand_cash_in:,.0f} | UPI ₹{grand_phonepe_in:,.0f}")
     m2.metric("Distributor Paid", f"₹{(tot_dist_c + tot_dist_p):,.0f}", delta=f"Balance ₹{tot_dist_bal:,.0f}", delta_color="inverse")
     m3.metric("Cash Expenditure", f"₹{tot_exp_c:,.0f}")
     m4.metric("Owner Handover", f"₹{tot_ho_owner:,.0f}")
 
     breakdown_df = pd.DataFrame([
-        {"Category": "OP Sale", "Cash (₹)": tot_op_c, "PhonePe (₹)": tot_op_p, "Total (₹)": tot_op_c + tot_op_p, "Balance (₹)": 0.0},
-        {"Category": "Dr Fees", "Cash (₹)": tot_dr_c, "PhonePe (₹)": tot_dr_p, "Total (₹)": tot_dr_c + tot_dr_p, "Balance (₹)": 0.0},
-        {"Category": "IP Sale", "Cash (₹)": tot_ip_c, "PhonePe (₹)": tot_ip_p, "Total (₹)": tot_ip_c + tot_ip_p, "Balance (₹)": tot_ip_bal},
-        {"Category": "Distributor Payments", "Cash (₹)": tot_dist_c, "PhonePe (₹)": tot_dist_p, "Total (₹)": tot_dist_c + tot_dist_p, "Balance (₹)": tot_dist_bal},
-        {"Category": "Expenditure (Cash)", "Cash (₹)": tot_exp_c, "PhonePe (₹)": 0.0, "Total (₹)": tot_exp_c, "Balance (₹)": 0.0},
+        {"Category": "Dr Fees", "Cash (₹)": tot_dr_c, "PhonePe (₹)": tot_dr_p, "Total Paid (₹)": tot_dr_c + tot_dr_p, "Balance (₹)": 0.0},
+        {"Category": "OP Sale", "Cash (₹)": tot_op_c, "PhonePe (₹)": tot_op_p, "Total Paid (₹)": tot_op_c + tot_op_p, "Balance (₹)": 0.0},
+        {"Category": "IP Sale", "Cash (₹)": tot_ip_c, "PhonePe (₹)": tot_ip_p, "Total Paid (₹)": tot_ip_c + tot_ip_p, "Balance (₹)": tot_ip_bal},
+        {"Category": "Distributor Payments", "Cash (₹)": tot_dist_c, "PhonePe (₹)": tot_dist_p, "Total Paid (₹)": tot_dist_c + tot_dist_p, "Balance (₹)": tot_dist_bal},
+        {"Category": "Expenditure (Cash)", "Cash (₹)": tot_exp_c, "PhonePe (₹)": 0.0, "Total Paid (₹)": tot_exp_c, "Balance (₹)": 0.0},
         {
             "Category": "GRAND TOTAL",
-            "Cash (₹)": tot_op_c + tot_dr_c + tot_ip_c + tot_dist_c + tot_exp_c,
-            "PhonePe (₹)": tot_op_p + tot_dr_p + tot_ip_p + tot_dist_p,
-            "Total (₹)": (tot_op_c + tot_op_p) + (tot_dr_c + tot_dr_p) + (tot_ip_c + tot_ip_p) + (tot_dist_c + tot_dist_p) + tot_exp_c,
+            "Cash (₹)": tot_dr_c + tot_op_c + tot_ip_c + tot_dist_c + tot_exp_c,
+            "PhonePe (₹)": tot_dr_p + tot_op_p + tot_ip_p + tot_dist_p,
+            "Total Paid (₹)": (tot_dr_c + tot_dr_p) + (tot_op_c + tot_op_p) + (tot_ip_c + tot_ip_p) + (tot_dist_c + tot_dist_p) + tot_exp_c,
             "Balance (₹)": tot_ip_bal + tot_dist_bal,
         },
     ])
     st.dataframe(breakdown_df, use_container_width=True, hide_index=True)
 
     chart_df = pd.DataFrame({
-        "Section": ["OP Sale", "Dr Fees", "IP Sale", "Distributor Paid", "Expenditure"],
-        "Cash": [tot_op_c, tot_dr_c, tot_ip_c, tot_dist_c, tot_exp_c],
-        "PhonePe": [tot_op_p, tot_dr_p, tot_ip_p, tot_dist_p, 0.0],
+        "Section": ["Dr Fees", "OP Sale", "IP Sale", "Distributor Paid", "Expenditure"],
+        "Cash": [tot_dr_c, tot_op_c, tot_ip_c, tot_dist_c, tot_exp_c],
+        "PhonePe": [tot_dr_p, tot_op_p, tot_ip_p, tot_dist_p, 0.0],
     })
     fig = px.bar(chart_df, x="Section", y=["Cash", "PhonePe"], barmode="group", title=f"{sel_month} — Cash vs PhonePe")
     st.plotly_chart(fig, use_container_width=True)
@@ -1717,18 +1718,18 @@ elif selected_tab == "6. Monthly Report":
     st.divider()
     st.markdown("### All Transactions")
     unified_rows = []
-    for _, r in f_op.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "OP Sale", "Details": r.get("notes", "OP Sale"), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
     for _, r in f_dr.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Dr Fees", "Details": f"{r.get('doctor_name', '')} {r.get('notes', '')}".strip(), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Dr Fees", "Details": f"{r.get('doctor_name', '')} {r.get('notes', '')}".strip(), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total Paid (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+    for _, r in f_op.iterrows():
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "OP Sale", "Details": r.get("notes", "OP Sale"), "Cash (₹)": r["cash"], "PhonePe (₹)": r["phonepe"], "Total Paid (₹)": r["total"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
     for _, r in f_ip.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "IP Sale", "Details": f"{r.get('patient_name', '')} ({r.get('ip_num', '')} | Room {r.get('room_num', '')})", "Cash (₹)": r["cash_paid"], "PhonePe (₹)": r["phonepe_paid"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "IP Sale", "Details": f"{r.get('patient_name', '')} ({r.get('ip_num', '')} | Room {r.get('room_num', '')})", "Cash (₹)": r["cash_paid"], "PhonePe (₹)": r["phonepe_paid"], "Total Paid (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_dist.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id", ""), "Section": "Distributor", "Details": f"{r.get('distributor_name', '')} (Bill {r.get('bill_no', '')} | Stock ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("txn_id", ""), "Section": "Distributor", "Details": f"{r.get('distributor_name', '')} (Bill {r.get('bill_no', '')} | Stock ₹{r['stock_amount']:,.0f})", "Cash (₹)": r["paid_cash"], "PhonePe (₹)": r["paid_phonepe"], "Total Paid (₹)": r["total_paid"], "Balance (₹)": max(0.0, float(r["balance_amount"])), "Staff": r.get("staff_name", "")})
     for _, r in f_exp.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Expendature", "Details": f"{r.get('category', '')} - {r.get('notes', '')}", "Cash (₹)": r["cash_amount"], "PhonePe (₹)": 0.0, "Total Paid (₹)": r["cash_amount"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
     for _, r in f_ho.iterrows():
-        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Owner Handover", "Details": f"Handover ₹{r['handover_to_owner']:,.0f} | Counter ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
+        unified_rows.append({"Date_Sort": r["date"], "Date": format_ddmmyyyy(r["date"]), "ID": r.get("entry_id", ""), "Section": "Owner Handover", "Details": f"Handover ₹{r['handover_to_owner']:,.0f} | Counter ₹{r['retained_in_counter']:,.0f}", "Cash (₹)": r["handover_to_owner"], "PhonePe (₹)": 0.0, "Total Paid (₹)": r["handover_to_owner"], "Balance (₹)": 0.0, "Staff": r.get("staff_name", "")})
 
     if unified_rows:
         df_unified = pd.DataFrame(unified_rows)
@@ -1744,8 +1745,8 @@ elif selected_tab == "6. Monthly Report":
         render_report_downloads(f"overall_{sel_month}", f"SLGM_Report_{sel_month}", df_unified, summary_rows=breakdown_df.to_dict("records"))
         full_wb = build_excel_bytes(
             {
-                "1_OP_Sale": append_grand_total_row(f_op),
-                "2_Dr_Fees": append_grand_total_row(f_dr),
+                "1_Dr_Fees": append_grand_total_row(f_dr),
+                "2_OP_Sale": append_grand_total_row(f_op),
                 "3_IP_Sale": append_grand_total_row(f_ip),
                 "4_Expendature": append_grand_total_row(f_exp),
                 "5_Handover": append_grand_total_row(f_ho),
@@ -1784,8 +1785,8 @@ elif selected_tab == "6. Monthly Report":
         with st.spinner("Generating audit..."):
             prompt = f"""
             You are an auditor for Sri Lakshmi Gayatri Medicals pharmacy. Provide a clear audit report for {sel_month}:
-            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
             - Dr Fees: Cash ₹{tot_dr_c:,.0f}, PhonePe ₹{tot_dr_p:,.0f}
+            - OP Sale: Cash ₹{tot_op_c:,.0f}, PhonePe ₹{tot_op_p:,.0f}
             - IP Sale: Cash ₹{tot_ip_c:,.0f}, PhonePe ₹{tot_ip_p:,.0f}, Pending Balance ₹{tot_ip_bal:,.0f}
             - Distributor Stock: ₹{tot_dist_stock:,.0f}, Paid Cash: ₹{tot_dist_c:,.0f}, Paid PhonePe: ₹{tot_dist_p:,.0f}, Pending Balance: ₹{tot_dist_bal:,.0f}
             - Cash Expenditure: ₹{tot_exp_c:,.0f}
@@ -1795,7 +1796,7 @@ elif selected_tab == "6. Monthly Report":
             st.markdown(ask_gemini_ai(prompt))
 
 # =============================================================================
-# TAB 7: 7. Distributor Payments (Placed at #7)
+# TAB 7: 7. Distributor Payments
 # =============================================================================
 elif selected_tab == "7. Distributor Payments":
     st.subheader("7. Distributor Payments")
@@ -1845,18 +1846,18 @@ elif selected_tab == "7. Distributor Payments":
         stock_amt = amount_input("Stock Amount (₹)", key="d_stock", on_enter_callback=_submit_dist)
         d_notes = st.text_input("Notes", placeholder="New Stock", key=_widget_key("d_notes"))
     with c3:
-        paid_cash = amount_input("Paid Cash (₹)", key="d_cash", on_enter_callback=_submit_dist)
-        paid_phonepe = amount_input("Paid PhonePe (₹)", key="d_phonepe", on_enter_callback=_submit_dist)
+        paid_cash = amount_input("Cash (₹)", key="d_cash", on_enter_callback=_submit_dist)
+        paid_phonepe = amount_input("PhonePe (₹)", key="d_phonepe", on_enter_callback=_submit_dist)
 
     total_paid_now = paid_cash + paid_phonepe
     bal_now = max(0.0, stock_amt - total_paid_now)
-    next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
 
     m1, m2, m3 = st.columns(3)
     m1.metric("Stock Amount", f"₹{stock_amt:,.2f}")
-    m2.metric("Paid Amount", f"₹{total_paid_now:,.2f}")
+    m2.metric("Total Paid", f"₹{total_paid_now:,.2f}")
     m3.metric("Bill Balance", f"₹{bal_now:,.2f}")
 
+    next_dist_id = generate_sequential_entry_id("DIST", df_dist, "txn_id", d_date)
     save_dist_clicked = st.button("Save Distributor Payment", type="primary", use_container_width=True, key="btn_save_dist") or st.session_state.pop("_trigger_save_dist", False)
 
     if save_dist_clicked:
@@ -1914,8 +1915,8 @@ elif selected_tab == "7. Distributor Payments":
             summary_df.rename(columns={
                 "distributor_name": "Distributor Name",
                 "Stock_Amount": "Stock (₹)",
-                "Paid_Cash": "Paid Cash (₹)",
-                "Paid_PhonePe": "Paid PhonePe (₹)",
+                "Paid_Cash": "Cash (₹)",
+                "Paid_PhonePe": "PhonePe (₹)",
                 "Paid_Amount": "Total Paid (₹)",
                 "Balance_Amount": "Balance (₹)",
             }),
@@ -1938,14 +1939,15 @@ elif selected_tab == "7. Distributor Payments":
             id_col="txn_id",
             prefix="DIST",
             add_action="add_dist_txn",
+            display_cols_override=["txn_id", "date", "staff_name", "distributor_name", "bill_no", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount"],
             editable_fields=[
                 {"name": "date", "label": "Date", "type": "date"},
                 {"name": "staff_name", "label": "Staff", "type": "select", "options": STAFF_NAMES},
                 {"name": "distributor_name", "label": "Distributor", "type": "text"},
                 {"name": "bill_no", "label": "Bill No", "type": "text"},
                 {"name": "stock_amount", "label": "Stock (₹)", "type": "float"},
-                {"name": "paid_cash", "label": "Paid Cash (₹)", "type": "float"},
-                {"name": "paid_phonepe", "label": "Paid PhonePe (₹)", "type": "float"},
+                {"name": "paid_cash", "label": "Cash (₹)", "type": "float"},
+                {"name": "paid_phonepe", "label": "PhonePe (₹)", "type": "float"},
                 {"name": "notes", "label": "Notes", "type": "text"},
             ],
             recalc_fn=_recalc_dist,
