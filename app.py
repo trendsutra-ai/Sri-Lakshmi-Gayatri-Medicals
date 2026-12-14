@@ -317,7 +317,7 @@ def _cached_get_all_data(url: str, cache_epoch: int):
     if not url:
         return {"status": "error", "message": "APPS_SCRIPT_URL not set in Streamlit Secrets."}
     try:
-        resp = requests.post(url, json={"action": "get_all_data"}, timeout=6)
+        resp = requests.post(url, json={"action": "get_all_data"}, timeout=10)
         return resp.json()
     except Exception as e:
         return {"status": "error", "message": f"Connection error: {str(e)}"}
@@ -479,7 +479,7 @@ def call_backend(payload: dict):
         enriched["deleted_by"] = auth_user
 
     try:
-        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=6)
+        resp = _HTTP_SESSION.post(APPS_SCRIPT_URL, json=enriched, timeout=10)
         res_json = resp.json()
         if res_json.get("status") == "success":
             bump_cache_epoch()
@@ -533,19 +533,46 @@ def to_iso_date(d_obj) -> str:
         return d_obj.strftime("%Y-%m-%d")
     return str(d_obj)
 
+def _extract_sheet_records(resp_dict: dict, candidate_keys: list):
+    if not isinstance(resp_dict, dict):
+        return []
+    for k in candidate_keys:
+        val = resp_dict.get(k)
+        if isinstance(val, list):
+            return val
+    # Check case-insensitive or nested data container
+    lower_map = {str(k).lower(): v for k, v in resp_dict.items()}
+    for k in candidate_keys:
+        val = lower_map.get(str(k).lower())
+        if isinstance(val, list):
+            return val
+    nested = resp_dict.get("data")
+    if isinstance(nested, dict):
+        for k in candidate_keys:
+            val = nested.get(k)
+            if isinstance(val, list):
+                return val
+    return []
+
 def safe_df(data_list, expected_cols):
     if not data_list:
         return pd.DataFrame(columns=expected_cols)
     df = pd.DataFrame(data_list)
+    if df.empty:
+        return pd.DataFrame(columns=expected_cols)
+    df.columns = [str(c).strip() for c in df.columns]
     for col in expected_cols:
         if col not in df.columns:
             df[col] = 0.0 if any(k in col for k in ["amount", "cash", "phonepe", "paid", "balance", "closing", "total"]) else ""
+    # Drop completely blank rows if any
+    non_empty_mask = df.apply(lambda r: any(str(r[c]).strip() not in ("", "None", "nan") for c in df.columns), axis=1)
+    df = df[non_empty_mask].reset_index(drop=True)
     return df
 
 def to_num(df, cols):
     for c in cols:
         if c in df.columns:
-            df[c] = pd.to_numeric(df[c], errors="coerce").fillna(0.0)
+            df[c] = pd.to_numeric(df[c].astype(str).str.replace(",", "").str.strip(), errors="coerce").fillna(0.0)
     return df
 
 def _extract_year_and_seq(raw_id: str, fallback_date_str: str = ""):
@@ -1035,15 +1062,17 @@ render_login_gate()
 
 all_res = call_backend({"action": "get_all_data"})
 
-if all_res.get("status") == "success":
-    df_op = safe_df(all_res.get("op_sales", []), ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
-    df_dr = safe_df(all_res.get("dr_fees", []), ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
-    df_ip = safe_df(all_res.get("ip_sales", []), ["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "admit_date", "discharge_date", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount", "notes"])
-    df_dist = safe_df(all_res.get("dist_txns", []), ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
-    df_exp = safe_df(all_res.get("expenditures", []), ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
-    df_handover = safe_df(all_res.get("handovers", []), ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
-    df_audit = safe_df(all_res.get("audit_logs", []), ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
+if isinstance(all_res, dict) and all_res.get("status") == "success":
+    df_op = safe_df(_extract_sheet_records(all_res, ["op_sales", "OP_Sales", "op_sale"]), ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
+    df_dr = safe_df(_extract_sheet_records(all_res, ["dr_fees", "Dr_Fees", "dr_fee"]), ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
+    df_ip = safe_df(_extract_sheet_records(all_res, ["ip_sales", "IP_Sales", "ip_sale"]), ["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "admit_date", "discharge_date", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount", "notes"])
+    df_dist = safe_df(_extract_sheet_records(all_res, ["dist_txns", "Distributor_Ledger", "dist_ledger"]), ["txn_id", "date", "staff_name", "distributor_name", "bill_no", "txn_type", "stock_amount", "paid_cash", "paid_phonepe", "total_paid", "balance_amount", "notes"])
+    df_exp = safe_df(_extract_sheet_records(all_res, ["expenditures", "Expenditures", "expenditure"]), ["entry_id", "date", "staff_name", "category", "cash_amount", "notes"])
+    df_handover = safe_df(_extract_sheet_records(all_res, ["handovers", "Owner_Handovers", "handover"]), ["entry_id", "date", "staff_name", "opening_cash", "total_cash_in", "total_phonepe_in", "total_cash_out", "expected_cash", "actual_cash", "handover_to_owner", "retained_in_counter", "notes"])
+    df_audit = safe_df(_extract_sheet_records(all_res, ["audit_logs", "Audit_Logs"]), ["timestamp", "action", "sheet_name", "entry_id", "actor_name", "actor_role", "details"])
 else:
+    if isinstance(all_res, dict) and all_res.get("message"):
+        st.caption(f"Sync notice: {all_res.get('message')}")
     df_op = safe_df([], ["entry_id", "date", "staff_name", "cash", "phonepe", "total", "notes"])
     df_dr = safe_df([], ["entry_id", "date", "staff_name", "doctor_name", "cash", "phonepe", "total", "notes"])
     df_ip = safe_df([], ["entry_id", "date", "staff_name", "patient_name", "ip_num", "room_num", "admit_date", "discharge_date", "total_amount", "cash_paid", "phonepe_paid", "total_paid", "balance_amount", "notes"])
